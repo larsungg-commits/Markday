@@ -17,7 +17,7 @@ build/
 release/*.exe
 release/*.zip
 release/SHA256SUMS.txt
-release/Life OS/
+release/Markday/
 assets/*.log
 assets/mascot_*.webp
 Docs/Design/Sprints/

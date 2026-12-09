@@ -39,7 +39,7 @@ class TestOnboardingAndFrozenPaths(unittest.TestCase):
             with open(tasks_md, "r", encoding="utf-8") as f:
                 self.assertIn("Моя собственная задача", f.read())
 
-            # Verify seeded files parse cleanly via Life OS stores
+            # Verify seeded files parse cleanly via Markday stores
             orig_cfg_base = cfg_storage.BASE_DIR
             orig_cfg_path = cfg_storage.CONFIG_PATH
             orig_tasks_file = tasks_storage.TASKS_FILE
@@ -77,6 +77,10 @@ class TestOnboardingAndFrozenPaths(unittest.TestCase):
                 self.assertTrue(any(m["status"] == "in_progress" and "28%" in m["note"] for m in active_media))
                 arch_media = media_store._parse_archive_file(media_arch_md)
                 self.assertEqual(len(arch_media), 3)
+
+                from core.bridges.search_bridge import SearchBridge
+                search_res = SearchBridge().global_search("Начало")
+                self.assertGreaterEqual(search_res["total"], 1)
             finally:
                 cfg_storage.BASE_DIR = orig_cfg_base
                 cfg_storage.CONFIG_PATH = orig_cfg_path

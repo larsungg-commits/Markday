@@ -1,4 +1,4 @@
-"""Path resolution and atomic config storage for Life OS v2."""
+"""Path resolution and atomic config storage for Markday."""
 import json
 import os
 import sys

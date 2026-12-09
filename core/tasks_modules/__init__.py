@@ -1,1 +1,1 @@
-"""Tasks parser & manipulation modules for Life OS v2."""
+"""Tasks parser & manipulation modules for Markday."""

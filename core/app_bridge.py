@@ -1,5 +1,5 @@
 """
-Python Core API Bridge for Life OS v2 (core/app_bridge.py).
+Python Core API Bridge for Markday (core/app_bridge.py).
 Composes Hub, Tasks (+ Calendar/Archive), Media, Search, and Settings bridges.
 """
 import sys

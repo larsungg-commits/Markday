@@ -652,7 +652,7 @@ def _reconcile_remote_orphans(ctx: dict, current_md_file: str, current_recurring
 
 
 def sync(force_refresh=False):
-    """Main synchronization orchestrator between Life OS Markdown files and Todoist."""
+    """Main synchronization orchestrator between Markday Markdown files and Todoist."""
     current_md_file, current_recurring_md_file = _load_configured_sync_paths()
 
     api = reset_api_client() or get_api()

@@ -1,5 +1,5 @@
 """
-Single-Process Desktop Entrypoint for Life OS v2 (desktop_app.py).
+Single-Process Desktop Entrypoint for Markday (desktop_app.py).
 Hosts PyWebView UI, Windows System Tray, Single-Instance Guard,
 and the in-process Todoist background sync daemon thread.
 """
@@ -92,7 +92,7 @@ _ctx_hooked_webviews = set()
 _tray_stop_event = threading.Event()
 _notified_reminders = set()
 PID_FILE = os.path.join(BASE_DIR, "data", "app_instance.pid")
-APP_USER_MODEL_ID = "LifeOS.v2.Desktop"
+APP_USER_MODEL_ID = "Markday.Desktop"
 APP_ICON_ICO = os.path.join(RESOURCE_DIR, "assets", "app_icon.ico")
 APP_ICON_PNG = os.path.join(RESOURCE_DIR, "assets", "app_icon.png")
 
@@ -112,9 +112,9 @@ def _find_life_os_window(target_pid=None):
                 txt = win32gui.GetWindowText(hwnd)
                 cls = win32gui.GetClassName(hwnd)
                 if target_pid and pid == target_pid:
-                    if "Life OS" in txt or "WindowsForms" in cls or "Chrome_WidgetWin" in cls:
+                    if "Markday" in txt or "Life OS" in txt or "WindowsForms" in cls or "Chrome_WidgetWin" in cls:
                         candidates.append((0, hwnd))
-                elif not target_pid and (txt == "Life OS" or txt.startswith("Life OS —")):
+                elif not target_pid and (txt == "Markday" or txt.startswith("Markday —") or txt == "Life OS" or txt.startswith("Life OS —")):
                     candidates.append((1, hwnd))
             except Exception:
                 pass
@@ -150,7 +150,7 @@ def ensure_single_instance():
             import win32gui
             import winerror
 
-            mutex_name = "LifeOS_v2_SingleInstance_Mutex"
+            mutex_name = "Markday_SingleInstance_Mutex"
             _single_instance_mutex = win32event.CreateMutex(None, False, mutex_name)
             if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
                 old_pid = None
@@ -221,7 +221,7 @@ def compute_tray_status_and_reminders(api, now_dt=None, notified_keys=None):
     except Exception as e:
         print(f"[TrayMonitor] Status note: {e}", flush=True)
 
-    tooltip = f"Life OS — Сегодня: {today_count} · Просрочено: {overdue_count}"[:120]
+    tooltip = f"Markday — Сегодня: {today_count} · Просрочено: {overdue_count}"[:120]
     return {
         "tooltip": tooltip,
         "today": today_count,
@@ -278,7 +278,7 @@ def create_system_tray(window, api=None):
                     if _global_tray_icon is not None:
                         _global_tray_icon.title = info["tooltip"]
                         msg = "Синхронизация с Todoist завершена" if isinstance(res, dict) and res.get("status") == "ok" else "Не удалось синхронизировать Todoist"
-                        _global_tray_icon.notify(msg, "Life OS")
+                        _global_tray_icon.notify(msg, "Markday")
                 except Exception:
                     pass
 
@@ -293,11 +293,11 @@ def create_system_tray(window, api=None):
                 pass
 
         menu = pystray.Menu(
-            pystray.MenuItem("Открыть Life OS", on_open, default=True),
+            pystray.MenuItem("Открыть Markday", on_open, default=True),
             pystray.MenuItem("Синхронизировать Todoist", on_sync),
             pystray.MenuItem("Выход", on_exit),
         )
-        _global_tray_icon = pystray.Icon("Life_OS", img, "Life OS v2", menu)
+        _global_tray_icon = pystray.Icon("Markday", img, "Markday", menu)
         threading.Thread(target=_tray_monitor_loop, args=(tray_api,), daemon=True).start()
         _global_tray_icon.run()
     except Exception as e:
@@ -349,7 +349,7 @@ def _apply_window_taskbar_identity(window) -> None:
         store = propsys.SHGetPropertyStoreForWindow(hwnd, propsys.IID_IPropertyStore)
         store.SetValue(pscon.PKEY_AppUserModel_ID, propsys.PROPVARIANTType(APP_USER_MODEL_ID, pythoncom.VT_LPWSTR))
         store.SetValue(pscon.PKEY_AppUserModel_RelaunchCommand, propsys.PROPVARIANTType(relaunch_cmd, pythoncom.VT_LPWSTR))
-        store.SetValue(pscon.PKEY_AppUserModel_RelaunchDisplayNameResource, propsys.PROPVARIANTType("Life OS v2", pythoncom.VT_LPWSTR))
+        store.SetValue(pscon.PKEY_AppUserModel_RelaunchDisplayNameResource, propsys.PROPVARIANTType("Markday", pythoncom.VT_LPWSTR))
         if os.path.isfile(APP_ICON_ICO):
             store.SetValue(pscon.PKEY_AppUserModel_RelaunchIconResource, propsys.PROPVARIANTType(f"{APP_ICON_ICO},0", pythoncom.VT_LPWSTR))
         store.Commit()
@@ -463,7 +463,7 @@ def main():
     web_path = os.path.join(RESOURCE_DIR, "web", "index.html")
     web_uri = pathlib.Path(web_path).as_uri()
     window = webview.create_window(
-        title="Life OS",
+        title="Markday",
         url=web_uri,
         width=width,
         height=height,

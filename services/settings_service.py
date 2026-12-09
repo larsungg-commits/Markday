@@ -1,4 +1,4 @@
-"""Minimalist settings service for Life OS v2 (theme, scale, tray, autostart, Todoist, file paths)."""
+"""Minimalist settings service for Markday (theme, scale, tray, autostart, Todoist, file paths)."""
 import os
 import sys
 
@@ -10,7 +10,7 @@ try:
 except ImportError:
     winreg = None
 
-_AUTOSTART_NAMES = ("Life OS", "AntiProcrastinator", "Life_OS", "LifeOS")
+_AUTOSTART_NAMES = ("Markday", "Life OS", "AntiProcrastinator", "Life_OS", "LifeOS")
 _AUTOSTART_CACHE = None
 
 
@@ -66,9 +66,9 @@ def set_autostart_registered(enabled: bool) -> None:
                 else:
                     py_path = sys.executable.replace("python.exe", "pythonw.exe")
                     cmd = f'"{py_path}" "{main_path}"'
-            winreg.SetValueEx(key, "Life OS", 0, winreg.REG_SZ, cmd)
+            winreg.SetValueEx(key, "Markday", 0, winreg.REG_SZ, cmd)
             for old_name in _AUTOSTART_NAMES:
-                if old_name != "Life OS":
+                if old_name != "Markday":
                     try:
                         winreg.DeleteValue(key, old_name)
                     except OSError:

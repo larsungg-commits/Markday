@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Web Builder & DOM Linter for Life OS v2 (core/web_builder.py).
+Web Builder & DOM Linter for Markday (core/web_builder.py).
 Compiles modular HTML views and CSS tabs into web/index.html and web/css/tabs_bundle.css
 while enforcing unique IDs, balanced HTML tags, and clean markup.
 """

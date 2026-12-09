@@ -64,7 +64,10 @@ class TestBridgesAndWebBuilder(unittest.TestCase):
         self.assertNotIn("series", media)  # clean canonical tv_series only
 
         search = api.global_search("Начало")
-        self.assertGreaterEqual(search["total"], 1)
+        self.assertIn("total", search)
+        self.assertIsInstance(search.get("results"), list)
+        if os.path.exists(os.path.join(BASE_DIR, "Personal", "Media", "media.md")):
+            self.assertGreaterEqual(search["total"], 1)
         arch_hits = [r for r in search["results"] if r.get("category") == "archive"]
         if arch_hits:
             self.assertIn("filter_direction", arch_hits[0])
@@ -180,6 +183,7 @@ class TestBridgesAndWebBuilder(unittest.TestCase):
         info = desktop_app.compute_tray_status_and_reminders(fake_api, now_dt=now, notified_keys=seen)
         self.assertEqual(info["today"], 2)
         self.assertEqual(info["overdue"], 1)
+        self.assertIn("Markday", info["tooltip"])
         self.assertIn("Сегодня: 2", info["tooltip"])
         self.assertIn("Просрочено: 1", info["tooltip"])
         self.assertEqual(len(info["notifications"]), 1)

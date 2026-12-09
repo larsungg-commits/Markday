@@ -1,1 +1,1 @@
-"""Life OS v2 core package."""
+"""Markday core package."""

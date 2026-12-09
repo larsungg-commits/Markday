@@ -148,7 +148,7 @@ wheels = [
 ]
 
 [[package]]
-name = "life-os"
+name = "markday"
 version = "2.0.0"
 source = { virtual = "." }
 dependencies = [

@@ -122,9 +122,8 @@ class TestTasksAndCalendar(unittest.TestCase):
 
         self.assertTrue(callable(sync_facade.sync))
         self.assertTrue(callable(engine.sync))
-        self.assertEqual(secrets._SERVICE_NAME, "LifeOS_v2")
-
-        self.assertEqual(secrets._SERVICE_NAME, "LifeOS_v2")
+        self.assertEqual(secrets._SERVICE_NAME, "Markday")
+        self.assertIn("LifeOS_v2", secrets._LEGACY_SERVICE_NAMES)
         orig_all = os.environ.get("ALL_PROXY")
         orig_https = os.environ.get("HTTPS_PROXY")
         try:

@@ -21,7 +21,7 @@ def sync_subtasks_lifecycle(
     - Step 0: Zombie ID Cleansing & Orphan cleanup
     - Step 1: Root tasks sync & healing
     - Step 2: Inbound subtasks from Todoist to tasks.json
-    - Step 3: Outbound new subtasks from Life OS to Todoist
+    - Step 3: Outbound new subtasks from Markday to Todoist
     - Step 4: Status synchronization (completion on both sides)
     - Step 4.5: Deduplication of active subtasks on Todoist
     """

@@ -49,7 +49,7 @@ def get_user_base_dir() -> str:
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     if _is_dir_writable(exe_dir):
         return exe_dir
-    fallback = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Life OS")
+    fallback = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Markday")
     os.makedirs(fallback, exist_ok=True)
     return fallback
 

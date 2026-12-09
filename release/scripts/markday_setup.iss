@@ -1,14 +1,14 @@
-﻿; Life OS v2 Windows Installer Script (Inno Setup 6)
-#define MyAppName "Life OS"
+﻿; Markday Windows Installer Script (Inno Setup 6)
+#define MyAppName "Markday"
 #define MyAppVersion "2.0.0"
-#define MyAppExeName "Life OS.exe"
+#define MyAppExeName "Markday.exe"
 
 [Setup]
-AppId={{8E5F2D41-7C39-4B12-9A63-18F4C92E5A02}
+AppId={{4B9C7A12-3E68-4F90-B2D1-9C4E8A71F305}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppPublisher=Life OS
-DefaultDirName={localappdata}\Programs\Life OS
+AppPublisher=Markday
+DefaultDirName={localappdata}\Programs\Markday
 DisableDirPage=no
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -16,12 +16,12 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..
-OutputBaseFilename=Life_OS_Setup
+OutputBaseFilename=Markday_Setup
 SetupIconFile=..\..\assets\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoVersion=2.0.0
-VersionInfoDescription=Life OS Installer
-VersionInfoProductName=Life OS
+VersionInfoDescription=Markday Installer
+VersionInfoProductName=Markday
 Compression=lzma2
 SolidCompression=no
 WizardStyle=modern
@@ -35,7 +35,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\Life OS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\Markday\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

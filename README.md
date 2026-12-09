@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="assets/app_icon.svg" width="84" height="84" alt="Life OS Icon" />
-  <h1>Life OS</h1>
-  <p><strong>Local-First хаб для задач, календаря, фокуса и медиатека на обычных Markdown-файлах</strong></p>
+  <img src="assets/app_icon.svg" width="84" height="84" alt="Markday Icon" />
+  <h1>Markday</h1>
+  <p><strong>Local-First Markdown Personal Hub (Life OS) — фокус, задачи по дням, календарь нагрузки и медиатека</strong></p>
   <p>
     <img src="https://img.shields.io/badge/OS-Windows%2010%2F11%20(x64)-0078D6?style=flat-square" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/Data-100%25%20Markdown%20(Local--First)-6366F1?style=flat-square" alt="Markdown" />
@@ -17,14 +17,14 @@
 
 ## 🇷🇺 Русский
 
-**Life OS** — лёгкое десктопное приложение для Windows, которое объединяет ежедневный фокус, задачи, календарь нагрузки и личную коллекцию медиа (игры, фильмы, сериалы, аниме, книги) в едином быстром интерфейсе.
+**Markday** — лёгкое десктопное приложение для Windows (в формате local-first Life OS), которое объединяет ежедневный фокус, задачи, календарь нагрузки и личную коллекцию медиа (игры, фильмы, сериалы, аниме, книги) в едином быстром интерфейсе.
 
 Главный принцип — **никаких закрытых баз, подписок и привязки к облаку**. Все ваши дела и списки хранятся в обычных читаемых файлах `.md` рядом с программой — их можно открыть любым текстовым редактором, синхронизировать своим способом или подключить к Obsidian.
 
 ### Зачем оно нужно, когда есть десятки других трекеров?
 - **Ваши данные принадлежат только вам:** всё лежит в `Personal/Tasks/*.md` и `Personal/Media/*.md` с атомарной записью и блокировками от потери данных.
 - **Всё под рукой на одном экране:** не нужно переключаться между отдельным таск-менеджером, Pomodoro-таймером, трекером фильмов и таблицами.
-- **Обучение прямо внутри при первом запуске:** сразу после установки Life OS создаёт живые учебные задачи и примеры медиа с актуальными датами, чтобы вы за пару минут попробовали все фишки на практике.
+- **Обучение прямо внутри при первом запуске:** сразу после установки Markday создаёт живые учебные задачи и примеры медиа с актуальными датами, чтобы вы за пару минут попробовали все фишки на практике.
 - **Лёгкий и быстрый движок:** работает на встроенном **Edge WebView2** без тяжёлого Electron (установщик ~18 МБ).
 
 ### Основные возможности
@@ -43,8 +43,8 @@
 | ![Календарь](Docs/screenshots/calendar.png) | ![Медиа](Docs/screenshots/media.png) |
 
 ### Скачивание и установка (Windows 10 / 11 x64)
-1. Перейдите в раздел **[Releases](https://github.com/larsungg-commits/Life-OS/releases)** и скачайте **`Life_OS_Setup.exe`** (или портативный **`Life_OS_Portable.zip`**).
-2. Запустите установщик: по умолчанию программа ставится в `%LocalAppData%\Programs\Life OS` (без прав администратора), а папка **`Personal/`** со всеми `.md`-файлами создаётся прямо внутри папки с программой.
+1. Перейдите в раздел **[Releases](https://github.com/larsungg-commits/Markday/releases)** и скачайте **`Markday_Setup.exe`** (или портативный **`Markday_Portable.zip`**).
+2. Запустите установщик: по умолчанию программа ставится в `%LocalAppData%\Programs\Markday` (без прав администратора), а папка **`Personal/`** со всеми `.md`-файлами создаётся прямо внутри папки с программой.
 3. Все релизные сборки автоматически компилируются на **GitHub Actions** из открытого кода этого репозитория — контрольные суммы доступны в файле `SHA256SUMS.txt` рядом с релизом.
 
 > **Примечание о Windows SmartScreen:** поскольку это бесплатный open-source проект без дорогостоящего коммерческого сертификата подписи кода, при первом запуске на новом ПК Windows может показать синее окно *«Система Windows защитила ваш компьютер»*. Нажмите **«Подробнее» → «Выполнить в любом случае»** (или при желании соберите `.exe` самостоятельно из исходников ниже).
@@ -59,8 +59,8 @@
 Требуется Python `3.12+` и менеджер пакетов [`uv`](https://docs.astral.sh/uv/):
 
 ```powershell
-git clone https://github.com/larsungg-commits/Life-OS.git
-cd Life-OS
+git clone https://github.com/larsungg-commits/Markday.git
+cd Markday
 uv sync
 uv run python desktop_app.py
 ```
@@ -76,14 +76,14 @@ uv run python -m unittest discover -s tests -v
 
 ## 🇬🇧 English
 
-**Life OS** is a fast, lightweight **local-first desktop productivity hub for Windows** combining daily focus, day-by-day task planning, workload calendar heatmaps, and a personal media tracker (games, movies, TV series, anime, manga, books) in one cohesive app.
+**Markday** is a fast, lightweight **local-first desktop productivity hub (Life OS) for Windows** combining daily focus, day-by-day task planning, workload calendar heatmaps, and a personal media tracker (games, movies, TV series, anime, manga, books) in one cohesive app.
 
 **Zero subscriptions, zero accounts, zero vendor lock-in.** Every task, archive record, and media list lives in plain human-readable Markdown (`.md`) files right inside your app folder — easy to inspect, back up, version-control, or pair with Obsidian.
 
-### Why Life OS?
+### Why Markday?
 - **Own your data forever:** plain Markdown storage (`Personal/Tasks/*.md`, `Personal/Media/*.md`) backed by atomic file writes and per-file locking.
 - **All-in-one daily cockpit:** focus timer, daily task execution, workload visualization, and media backlog live side by side without tab-switching bloat.
-- **Built-in interactive onboarding:** on first launch, Life OS generates dated sample tasks, archive wins, and a `28%` in-progress book so you can test every workflow immediately.
+- **Built-in interactive onboarding:** on first launch, Markday generates dated sample tasks, archive wins, and a `28%` in-progress book so you can test every workflow immediately.
 - **Native feel, tiny footprint:** built on Windows **Edge WebView2** (~18 MB installer instead of a 150 MB Electron bundle).
 
 ### Key Features
@@ -94,8 +94,8 @@ uv run python -m unittest discover -s tests -v
 - **Settings & Ergonomics:** Dark & Light themes, automatic fullscreen UI scaling (`Ctrl +` / `Ctrl -` / `Ctrl 0`), global command search (`Ctrl+K`), Windows System Tray with deadline reminders, and optional **Todoist** two-way sync (token stored in Windows Credential Manager).
 
 ### Download & Installation (Windows 10 / 11 x64)
-1. Download **`Life_OS_Setup.exe`** (or **`Life_OS_Portable.zip`**) from **[GitHub Releases](https://github.com/larsungg-commits/Life-OS/releases)**.
-2. Run the installer: by default it installs per-user into `%LocalAppData%\Programs\Life OS` (no admin rights required) and keeps your `Personal/` Markdown folder directly inside the app folder (falling back to `%LocalAppData%\Life OS` if installed into a read-only system directory).
+1. Download **`Markday_Setup.exe`** (or **`Markday_Portable.zip`**) from **[GitHub Releases](https://github.com/larsungg-commits/Markday/releases)**.
+2. Run the installer: by default it installs per-user into `%LocalAppData%\Programs\Markday` (no admin rights required) and keeps your `Personal/` Markdown folder directly inside the app folder (falling back to `%LocalAppData%\Markday` if installed into a read-only system directory).
 3. Release binaries are built transparently via **GitHub Actions** directly from this source repository, with checksums published in `SHA256SUMS.txt`.
 
 > **SmartScreen note:** Because this project is unsigned open-source software without a commercial EV code-signing certificate, Windows SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, or build from source in two commands below.
@@ -104,8 +104,8 @@ uv run python -m unittest discover -s tests -v
 Requires Python `3.12+` and [`uv`](https://docs.astral.sh/uv/):
 
 ```powershell
-git clone https://github.com/larsungg-commits/Life-OS.git
-cd Life-OS
+git clone https://github.com/larsungg-commits/Markday.git
+cd Markday
 uv sync
 uv run python desktop_app.py
 ```

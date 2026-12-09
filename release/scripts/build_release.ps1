@@ -4,12 +4,12 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ReleaseDir = Split-Path -Parent $ScriptDir
 $RootDir = Split-Path -Parent $ReleaseDir
 $VenvPy = Join-Path $RootDir ".venv\Scripts\python.exe"
-$WorkDir = Join-Path $env:TEMP "life_os_pyi_work"
-$DistAppDir = Join-Path $ReleaseDir "Life OS"
-$SpecFile = Join-Path $ScriptDir "life_os.spec"
-$IssFile = Join-Path $ScriptDir "life_os_setup.iss"
-$PortableZip = Join-Path $ReleaseDir "Life_OS_Portable.zip"
-$SetupExe = Join-Path $ReleaseDir "Life_OS_Setup.exe"
+$WorkDir = Join-Path $env:TEMP "markday_pyi_work"
+$DistAppDir = Join-Path $ReleaseDir "Markday"
+$SpecFile = Join-Path $ScriptDir "markday.spec"
+$IssFile = Join-Path $ScriptDir "markday_setup.iss"
+$PortableZip = Join-Path $ReleaseDir "Markday_Portable.zip"
+$SetupExe = Join-Path $ReleaseDir "Markday_Setup.exe"
 
 Write-Host "[1/6] Building web bundle (web/index.html)..." -ForegroundColor Cyan
 & $VenvPy (Join-Path $RootDir "core\web_builder.py")

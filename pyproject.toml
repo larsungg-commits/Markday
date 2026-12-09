@@ -1,7 +1,7 @@
 [project]
-name = "life-os"
+name = "markday"
 version = "2.0.0"
-description = "Minimalist personal Life OS hub (Today, Calendar, Tasks, Archive, Media)"
+description = "Markday — local-first Markdown personal productivity hub (Today, Calendar, Tasks, Archive, Media)"
 license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [

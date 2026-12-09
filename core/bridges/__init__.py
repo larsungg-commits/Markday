@@ -1,1 +1,1 @@
-"""Domain bridge controllers for Life OS v2."""
+"""Domain bridge controllers for Markday."""

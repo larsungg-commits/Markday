@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-title Life OS v2 Launcher
+title Markday Launcher
 if exist ".venv\Scripts\pythonw.exe" (
     start "" ".venv\Scripts\pythonw.exe" desktop_app.py
 ) else if exist ".venv\Scripts\python.exe" (

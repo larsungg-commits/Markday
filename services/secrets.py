@@ -1,7 +1,8 @@
 """Secure secrets management using keyring / win32cred with config.json fallback."""
 from services.storage import get_config, save_config
 
-_SERVICE_NAME = "LifeOS_v2"
+_SERVICE_NAME = "Markday"
+_LEGACY_SERVICE_NAMES = ("LifeOS_v2",)
 
 try:
     import keyring as _keyring
@@ -21,16 +22,17 @@ except ImportError:
 def _read_win32cred(key: str) -> str:
     if not _HAS_WIN32CRED:
         return ""
-    for target in (_SERVICE_NAME, f"{_SERVICE_NAME}:{key}"):
-        try:
-            cred = _win32cred.CredRead(target, _win32cred.CRED_TYPE_GENERIC, 0)
-            if cred.get("UserName") in (key, "", None) or target.endswith(f":{key}"):
-                blob = cred.get("CredentialBlob") or b""
-                val = blob.decode("utf-16-le", errors="ignore").rstrip("\x00")
-                if val:
-                    return val
-        except Exception:
-            pass
+    for svc in (_SERVICE_NAME, *_LEGACY_SERVICE_NAMES):
+        for target in (svc, f"{svc}:{key}"):
+            try:
+                cred = _win32cred.CredRead(target, _win32cred.CRED_TYPE_GENERIC, 0)
+                if cred.get("UserName") in (key, "", None) or target.endswith(f":{key}"):
+                    blob = cred.get("CredentialBlob") or b""
+                    val = blob.decode("utf-16-le", errors="ignore").rstrip("\x00")
+                    if val:
+                        return val
+            except Exception:
+                pass
     return ""
 
 
@@ -56,12 +58,13 @@ def _write_win32cred(key: str, value: str) -> bool:
 def get_secret(key: str, fallback: str = "") -> str:
     """Retrieves secret from keyring / Windows Credential Manager first, falling back to config.json."""
     if _HAS_KEYRING:
-        try:
-            value = _keyring.get_password(_SERVICE_NAME, key)
-            if value:
-                return value
-        except Exception:
-            pass
+        for svc in (_SERVICE_NAME, *_LEGACY_SERVICE_NAMES):
+            try:
+                value = _keyring.get_password(svc, key)
+                if value:
+                    return value
+            except Exception:
+                pass
 
     val = _read_win32cred(key)
     if val:
@@ -107,17 +110,19 @@ def set_secret(key: str, value: str) -> bool:
 def delete_secret(key: str) -> bool:
     """Removes secret from keyring, Windows Credential Manager, and config.json."""
     if _HAS_KEYRING:
-        try:
-            _keyring.delete_password(_SERVICE_NAME, key)
-        except Exception:
-            pass
-
-    if _HAS_WIN32CRED:
-        for target in (_SERVICE_NAME, f"{_SERVICE_NAME}:{key}"):
+        for svc in (_SERVICE_NAME, *_LEGACY_SERVICE_NAMES):
             try:
-                _win32cred.CredDelete(target, _win32cred.CRED_TYPE_GENERIC, 0)
+                _keyring.delete_password(svc, key)
             except Exception:
                 pass
+
+    if _HAS_WIN32CRED:
+        for svc in (_SERVICE_NAME, *_LEGACY_SERVICE_NAMES):
+            for target in (svc, f"{svc}:{key}"):
+                try:
+                    _win32cred.CredDelete(target, _win32cred.CRED_TYPE_GENERIC, 0)
+                except Exception:
+                    pass
 
     cfg = get_config()
     changed = False
