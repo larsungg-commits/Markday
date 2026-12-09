@@ -1,0 +1,122 @@
+<section class="page-view" id="page-tasks">
+  <!-- 1. Header Card (symmetrical 60px Bento header) -->
+  <div class="page-header-card hdr-tasks">
+    <div class="page-header-left">
+      <div class="page-header-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px; height:20px;">
+          <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+      </div>
+      <div class="page-header-text">
+        <h1 class="page-header-title">Задачи</h1>
+        <p class="page-header-subtitle">Планирование текущих дел, регулярных задач и архив выполненных</p>
+      </div>
+    </div>
+    <div class="page-header-actions">
+      <span class="header-count-pill" id="tasksCountLabel">0 активных</span>
+    </div>
+  </div>
+
+  <!-- 2. 2-Row Quick Add Card (slot #2 right under Header, identical to Media) -->
+  <div id="tasksQuickAddCard" class="quick-add-card">
+    <div class="quick-main-row">
+      <div class="quick-input-wrap">
+        <svg class="quick-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <input type="text" id="tasksQuickTitle" class="input quick-title-input" placeholder="Новая задача... (можно: завтра 18:00 #учёба !2)" oninput="tasksController.onQuickTitleInput(this.value)" onkeydown="if(event.key==='Enter') tasksController.submitQuickAdd()">
+      </div>
+      <button type="button" class="btn btn-primary quick-add-btn" onclick="tasksController.submitQuickAdd()">+ Добавить</button>
+    </div>
+
+    <div id="tasksSmartPreview" class="smart-parse-bar"></div>
+
+    <div class="quick-meta-row tasks-quick-meta-row">
+      <div class="meta-field meta-field-compact" title="Сфера новой задачи">
+        <span class="meta-label">Сфера:</span>
+        <div id="tasksQuickDirectionChips" class="quick-sphere-chips"></div>
+      </div>
+
+      <div class="meta-field meta-field-compact meta-field-datetime" title="Дедлайн и время">
+        <input type="date" id="tasksQuickDue" class="tasks-inline-input tasks-date-input" aria-label="Дедлайн" title="Дедлайн">
+        <div class="quick-date-chips">
+          <button type="button" class="tasks-date-chip" onclick="tasksController.setQuickDate('today')">Сегодня</button>
+          <button type="button" class="tasks-date-chip" onclick="tasksController.setQuickDate('tomorrow')">Завтра</button>
+          <button type="button" class="tasks-date-chip" onclick="tasksController.setQuickDate('weekend')">Вс</button>
+        </div>
+        <span class="meta-divider"></span>
+        <input type="time" id="tasksQuickTime" class="tasks-inline-input tasks-time-input" aria-label="Время" title="Время (опционально)">
+      </div>
+
+      <div class="meta-field meta-field-compact" title="Вес задачи для тепловой карты (1 — обычная, 2 — важная, 3 — крупная)">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" class="meta-icon" style="color:#F59E0B;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <select id="tasksQuickPriority" class="meta-inline-select" aria-label="Вес задачи" title="Вес для тепловой карты">
+          <option value="1">Вес 1</option>
+          <option value="2">Вес 2</option>
+          <option value="3">Вес 3</option>
+        </select>
+      </div>
+
+      <div class="meta-field meta-field-compact" title="Повторение">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="meta-icon" style="color:#10B981;"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        <select id="tasksQuickRecurrence" class="meta-inline-select" aria-label="Повторение" title="Повторение">
+          <option value="">Разовая</option>
+          <option value="every day">Ежедневно</option>
+          <option value="every weekday">По будням</option>
+          <option value="every week">Еженед.</option>
+          <option value="every month">Ежемес.</option>
+          <option value="every year">Ежегодно</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Unified Neon Navigation & Filter Toolbar (slot #3, identical to Media) -->
+  <div class="unified-toolbar">
+    <div id="tasksDirectionTabsBar" class="toolbar-tabs-row"></div>
+
+    <div class="toolbar-sub-bar">
+      <div class="mode-pill-group">
+        <button type="button" class="mode-pill-btn mode-actual active" id="taskTabActive" onclick="tasksController.switchTab('active')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px; color:#F59E0B;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Актуальное</span>
+        </button>
+        <button type="button" class="mode-pill-btn mode-archive" id="taskTabCompleted" onclick="tasksController.switchTab('completed')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px; color:#6366F1;"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+          <span>Архив</span>
+        </button>
+      </div>
+
+      <!-- Active View Sub-filters -->
+      <div id="tasksActiveSubFilters" class="sub-filters-row">
+        <button type="button" class="sub-filter-btn filter-all active" id="tasksViewTimeBtn" onclick="tasksController.setViewMode('timeline')">По срокам</button>
+        <button type="button" class="sub-filter-btn filter-accent" id="tasksViewDirBtn" onclick="tasksController.setViewMode('direction')">По сферам</button>
+        <button type="button" class="sub-filter-btn filter-success" id="tasksViewRecBtn" onclick="tasksController.setViewMode('recurring')">Регулярные</button>
+      </div>
+
+      <!-- Archive Stats + Status Sub-filters (visible in Archive mode) -->
+      <div id="tasksArchiveSubFilters" class="sub-filters-row" style="display: none;">
+        <button type="button" class="sub-filter-btn filter-all active" id="tasksArchSubAllBtn" onclick="tasksController.setArchiveSub('all')">Все (0)</button>
+        <button type="button" class="sub-filter-btn filter-success" id="tasksArchSubOnTimeBtn" onclick="tasksController.setArchiveSub('on_time')">В срок (100%)</button>
+        <button type="button" class="sub-filter-btn filter-danger" id="tasksArchSubLateBtn" onclick="tasksController.setArchiveSub('late')">С опозданием (0)</button>
+      </div>
+
+      <div class="toolbar-search-box">
+        <svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="search" id="tasksSearchInput" class="input toolbar-search-input" placeholder="Поиск по задачам... ( / или Ctrl+F )" oninput="tasksController.onSearch(this.value)">
+      </div>
+
+      <select id="tasksArchiveMonthSelect" class="select toolbar-right-select" style="display: none;" onchange="tasksController.setArchiveMonth(this.value)">
+        <option value="All">Все месяцы</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 3b. Quick 7-Day + No-Date Drop Strip (expands while dragging a task) -->
+  <div id="tasksQuickDropBar" class="tasks-quick-drop-bar" aria-hidden="true"></div>
+
+  <!-- 4. Scrollable Tasks & Archive List -->
+  <div id="tasksListContainer" class="tasks-scroll-area"></div>
+</section>

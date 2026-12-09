@@ -1,0 +1,108 @@
+<section class="page-view" id="page-settings">
+  <div class="page-header-card hdr-settings">
+    <div class="page-header-left">
+      <div class="page-header-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px; height:20px;">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </div>
+      <div class="page-header-text">
+        <h1 class="page-header-title">Настройки системы</h1>
+        <p class="page-header-subtitle">Внешний вид, синхронизация Todoist и файлы данных (Markdown)</p>
+      </div>
+    </div>
+    <div class="page-header-actions">
+      <button type="button" class="btn btn-primary" onclick="settingsController.save()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px;"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Сохранить настройки</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="settings-scroll-area">
+    <div class="settings-bento-row">
+      <!-- Card 1: Profile & App Behavior -->
+      <div class="card settings-card">
+        <div class="card-header">
+          <div class="card-title">Интерфейс и поведение</div>
+          <span class="tag tag-muted">Интерфейс</span>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label class="form-label" for="cfgScale">Масштаб интерфейса</label>
+            <select id="cfgScale" class="select">
+              <option value="auto">Авто (под размер окна)</option>
+              <option value="0.9">90%</option>
+              <option value="1.0">100%</option>
+              <option value="1.08">108%</option>
+              <option value="1.15">115%</option>
+              <option value="1.22">122%</option>
+              <option value="1.3">130%</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <span class="form-label">Тема оформления</span>
+            <div class="segmented" style="align-self: flex-start;">
+              <button type="button" class="seg-btn" id="cfgThemeLightBtn" onclick="appController.setTheme('light')">Светлая</button>
+              <button type="button" class="seg-btn" id="cfgThemeDarkBtn" onclick="appController.setTheme('dark')">Тёмная</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-toggles">
+          <label class="settings-check-row">
+            <input type="checkbox" id="cfgCloseToTray">
+            <span>Сворачивать в трей при закрытии</span>
+          </label>
+          <label class="settings-check-row">
+            <input type="checkbox" id="cfgAutostart">
+            <span>Автозапуск с Windows</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Card 2: Todoist Sync -->
+      <div class="card settings-card">
+        <div class="card-header">
+          <div class="card-title">Интеграция Todoist</div>
+          <span id="cfgSyncConnBadge" class="tag tag-muted">Проверка...</span>
+        </div>
+
+        <div class="settings-sync-top">
+          <label class="settings-check-row">
+            <input type="checkbox" id="cfgSyncEnabled">
+            <span>Фоновая синхронизация Todoist</span>
+          </label>
+          <div class="form-field" style="width: 140px; flex-shrink: 0;">
+            <label class="form-label" for="cfgSyncInterval">Интервал (мин)</label>
+            <input type="number" min="1" max="120" id="cfgSyncInterval" class="input">
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="cfgTodoistToken">Todoist API Token</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="password" id="cfgTodoistToken" class="input" style="flex:1;" placeholder="Токен из Todoist Settings → Integrations">
+            <button type="button" id="cfgClearTokenBtn" class="btn btn-sm btn-danger" style="display:none;" onclick="settingsController.clearToken()">Очистить</button>
+          </div>
+        </div>
+
+        <div class="settings-card-footer">
+          <span class="card-meta">Токен хранится локально в защищённом хранилище Windows (LifeOS_v2).</span>
+          <button type="button" class="btn btn-sm" onclick="appController.triggerSync()">Синхронизировать сейчас</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Markdown Storage Paths -->
+    <div class="card settings-card">
+      <div class="card-header">
+        <div class="card-title">Файлы данных (Markdown)</div>
+        <span class="tag tag-muted" style="font-family: var(--font-mono);">Single Source of Truth</span>
+      </div>
+      <div id="cfgPathsList" class="settings-paths-grid"></div>
+    </div>
+  </div>
+</section>

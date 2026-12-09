@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.oslock
+*.lock
+!uv.lock
+*.tmp
+*.bak
+*.lnk
+*.log
+*.db
+Personal/
+data/
+dist/
+build/
+release/*.exe
+release/*.zip
+release/SHA256SUMS.txt
+release/Life OS/
+assets/*.log
+assets/mascot_*.webp
+Docs/Design/Sprints/
+Docs/Design/DESIGN_AUDIT_LIGHT.md
+Docs/Design/LIGHT_THEME_PASTEL_VISION.md
+Docs/Design/0*.md
+Docs/Design/1*.md

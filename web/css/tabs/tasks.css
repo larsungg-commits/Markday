@@ -1,0 +1,337 @@
+/* Tab: Tasks-specific quick inputs, sphere neon tokens & list rows (shared frame rules live in components.css) */
+
+/* Compact meta-row sizing so Tasks Quick Add fits on one row at 1360px like Media */
+.tasks-quick-meta-row {
+  gap: 7px;
+}
+
+.meta-field-compact {
+  padding: 4px 9px;
+  gap: 6px;
+  min-height: 36px;
+  height: auto;
+}
+
+.meta-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-subtle);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.quick-sphere-chips,
+.quick-date-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.sphere-chip,
+.tasks-date-chip {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.sphere-chip:hover,
+.tasks-date-chip:hover {
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+.sphere-chip.active {
+  background: color-mix(in srgb, var(--sphere-color, #6366F1) 18%, var(--bg-card));
+  border-color: var(--sphere-color, #6366F1);
+  color: var(--text-main);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--sphere-color, #6366F1) 28%, transparent);
+}
+
+.tasks-date-chip.active {
+  background: linear-gradient(135deg, #5E6AD2 0%, #4F46E5 100%);
+  border-color: #6366F1;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+}
+
+.tasks-inline-input {
+  height: 28px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tasks-date-input {
+  width: 112px;
+}
+
+.tasks-time-input {
+  width: 66px;
+}
+
+.tasks-inline-input::-webkit-calendar-picker-indicator {
+  margin-left: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+/* Sphere Tabs Neon Accent Colors (matching Media category tabs) */
+.tasks-dir-tab[data-dir="All"] { --cat-rgb: 99, 102, 241; --cat-light: #4338CA; }
+.tasks-dir-tab[data-dir="Работа"] { --cat-rgb: 59, 130, 246; --cat-light: #1D4ED8; }
+.tasks-dir-tab[data-dir="Учёба"] { --cat-rgb: 139, 92, 246; --cat-light: #6D28D9; }
+.tasks-dir-tab[data-dir="Здоровье"] { --cat-rgb: 16, 185, 129; --cat-light: #047857; }
+.tasks-dir-tab[data-dir="Быт"] { --cat-rgb: 245, 158, 11; --cat-light: #B45309; }
+.tasks-dir-tab[data-dir="Саморазвитие"] { --cat-rgb: 6, 182, 212; --cat-light: #0E7490; }
+.tasks-dir-tab[data-dir="Прочее"] { --cat-rgb: 100, 116, 139; --cat-light: #475569; }
+
+/* Scrollable Task & Archive List */
+.tasks-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+  padding-bottom: 14px;
+}
+
+.task-group-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.task-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.task-group-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-group-sub {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.task-group-card.is-empty {
+  padding: 9px 14px;
+}
+
+.task-group-empty {
+  padding: 7px 10px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.task-group-card.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.task-row[data-draggable-task="1"] {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.task-row[data-draggable-task="1"]:active {
+  cursor: grabbing;
+}
+
+.is-task-dragging,
+.is-task-dragging * {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+
+.task-drag-origin {
+  opacity: 0.28 !important;
+  border-style: dashed !important;
+  border-color: var(--accent-border) !important;
+  transition: opacity 0.2s ease;
+}
+
+.task-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3500;
+  pointer-events: none;
+  margin: 0;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36), 0 0 0 1.5px var(--accent);
+  background: var(--bg-card);
+  opacity: 0.96;
+  will-change: transform;
+}
+
+.task-drag-handle {
+  font-size: 12px;
+  letter-spacing: -1px;
+  color: var(--text-muted);
+  opacity: 0.28;
+  cursor: grab;
+  user-select: none;
+  margin-right: -2px;
+  transition: opacity 0.15s ease;
+}
+
+.task-row:hover .task-drag-handle {
+  opacity: 0.85;
+}
+
+.tasks-quick-drop-bar {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  padding: 0 10px;
+  border: 1px dashed transparent;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  flex-shrink: 0;
+}
+
+.tasks-quick-drop-bar.visible {
+  max-height: 70px;
+  opacity: 1;
+  pointer-events: auto;
+  padding: 7px 10px;
+  background: var(--bg-card);
+  border-color: var(--accent-border);
+  overflow-x: auto;
+}
+
+.quick-drop-pill {
+  flex: 1 0 74px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transition: all 0.16s ease;
+}
+
+.quick-drop-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.quick-drop-date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.quick-drop-pill.is-current {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+.quick-drop-pill.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: scale(1.04);
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.35);
+}
+
+.subtasks-wrap {
+  margin-left: 28px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.subtask-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.subtask-row.done span {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* Live Smart Input Token Preview (shared by Tasks and Today Hub) */
+.smart-parse-bar {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+
+.smart-parse-bar.visible {
+  display: flex;
+}
+
+.smart-preview-hint {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.smart-token-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}

@@ -1,0 +1,64 @@
+<section class="page-view" id="page-calendar">
+  <div class="page-header-card hdr-calendar">
+    <div class="page-header-left">
+      <div class="page-header-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px; height:20px;">
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
+        </svg>
+      </div>
+      <div class="page-header-text">
+        <h1 class="page-header-title">Календарь</h1>
+        <p class="page-header-subtitle">Тепловая карта нагрузки и планирование по дням — перетаскивайте задачи для разгрузки недели</p>
+      </div>
+    </div>
+    <div class="page-header-actions cal-heat-legend">
+      <span class="heat-swatch"><span class="heat-box h0"></span>Пусто</span>
+      <span class="heat-swatch"><span class="heat-box h1"></span>Легко</span>
+      <span class="heat-swatch"><span class="heat-box h2"></span>Норма</span>
+      <span class="heat-swatch"><span class="heat-box h3"></span>Перегруз</span>
+    </div>
+  </div>
+
+  <div class="unified-toolbar">
+    <div id="calDirectionTabsBar" class="toolbar-tabs-row"></div>
+
+    <div class="toolbar-sub-bar cal-sub-bar">
+      <div class="cal-nav-group">
+        <button type="button" class="btn btn-sm" onclick="calendarController.navigate(-1)">←</button>
+        <span id="calMonthTitle" class="cal-month-label">—</span>
+        <button type="button" class="btn btn-sm" onclick="calendarController.navigate(1)">→</button>
+        <button type="button" class="btn btn-sm" onclick="calendarController.navigate('today')">Сегодня</button>
+      </div>
+
+      <div class="segmented">
+        <button type="button" class="seg-btn active" id="calTabMonth" onclick="calendarController.setMode('month')">Месяц</button>
+        <button type="button" class="seg-btn" id="calTabWeek" onclick="calendarController.setMode('week')">Неделя</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cal-workspace">
+    <div class="card cal-board-card">
+      <div id="calWeekHeaders" class="cal-weekdays">
+        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+      </div>
+      <div id="calMonthGrid" class="cal-month-grid"></div>
+      <div id="calWeekGrid" class="cal-week-grid" style="display: none;"></div>
+    </div>
+
+    <aside class="card cal-rail" id="calRailDropZone">
+      <div class="card-header" style="margin-bottom: 2px;">
+        <div class="card-title" id="calRailTitle">Распланировать</div>
+      </div>
+      <p class="card-meta">Просрочено или без даты — перетащите на любой день сетки</p>
+      <div id="calRailOverdueActions" class="cal-overdue-bar" style="display: none;">
+        <span id="calOverdueCountLabel" class="cal-overdue-label">Просрочено: 0</span>
+        <div class="cal-overdue-btns">
+          <button type="button" class="tasks-date-chip" onclick="calendarController.deferOverdue('today')" title="Перенести всю просрочку на сегодня">На сегодня</button>
+          <button type="button" class="tasks-date-chip" onclick="calendarController.deferOverdue('tomorrow')" title="Перенести всю просрочку на завтра">На завтра</button>
+        </div>
+      </div>
+      <div id="calRailList" class="cal-rail-list"></div>
+    </aside>
+  </div>
+</section>

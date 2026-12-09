@@ -1,0 +1,94 @@
+"""
+Global Spotlight Search Bridge (core/bridges/search_bridge.py).
+Searches across Active Tasks, Archive, and Media (active + archive).
+"""
+from core.bridges.base import BaseBridge
+from core.bridges.tasks import archive as tasks_archive
+from core.media_store import KEY_TO_LABEL, load_all_media
+from core.tasks_parser import (
+    classify_task_to_pillar,
+    clean_task_display_text,
+    get_task_deadline_str,
+    get_task_recurrence_str,
+    load_tasks_from_file,
+)
+
+
+class SearchBridge(BaseBridge):
+    """Unified Ctrl+K search bridge for Tasks, Archive, and Media."""
+
+    def global_search(self, query: str) -> dict:
+        if not query or not str(query).strip():
+            return {"results": [], "total": 0}
+
+        q = str(query).strip().lower()
+        results = []
+
+        with self.lock:
+            # 1. Active Tasks
+            try:
+                _, pending_sections = load_tasks_from_file(exclude_recurring=False)
+                for sec_name, tasks in pending_sections:
+                    for _, task_text in tasks:
+                        clean_title = clean_task_display_text(task_text)
+                        direction = classify_task_to_pillar(task_text)
+                        rec = get_task_recurrence_str(task_text).replace("🔁", "").replace("*", "").strip()
+                        if q in f"{clean_title} {direction} {sec_name}".lower():
+                            due = get_task_deadline_str(task_text)
+                            meta = [direction]
+                            if due:
+                                meta.append(due)
+                            if rec:
+                                meta.append(f"повтор: {rec}")
+                            results.append({
+                                "category": "tasks",
+                                "category_label": "Задачи",
+                                "title": clean_title,
+                                "subtitle": " • ".join(meta),
+                                "target_page": "tasks",
+                                "filter_direction": direction,
+                            })
+            except Exception as e:
+                print(f"[SearchBridge] Tasks search error: {e}")
+
+            # 2. Archived Tasks
+            try:
+                arch = tasks_archive.get_archived_tasks("All", "All", q)
+                for t in arch.get("tasks", [])[:20]:
+                    results.append({
+                        "category": "archive",
+                        "category_label": "Архив",
+                        "title": t["title"],
+                        "subtitle": f"{t['direction']} • {t.get('due') or t.get('month', '')}",
+                        "target_page": "tasks",
+                        "task_tab": "completed",
+                        "filter_direction": t["direction"],
+                    })
+            except Exception as e:
+                print(f"[SearchBridge] Archive search error: {e}")
+
+            # 3. Media (Active & Archive)
+            try:
+                status_ru = {
+                    "in_progress": "В процессе",
+                    "planned": "В планах",
+                    "completed": "Пройдено",
+                    "dropped": "Дропнуто",
+                }
+                for m in load_all_media():
+                    hay = f"{m['title']} {m.get('note', '')} {KEY_TO_LABEL.get(m['category'], '')}".lower()
+                    if q in hay:
+                        rating_part = f" • ★ {m['rating']}" if m.get("rating") is not None else ""
+                        results.append({
+                            "category": "media",
+                            "category_label": "Медиа",
+                            "title": m["title"],
+                            "subtitle": f"{KEY_TO_LABEL.get(m['category'], m['category'])} • {status_ru.get(m['status'], m['status'])}{rating_part}",
+                            "target_page": "media",
+                            "media_category": m["category"],
+                            "media_status": m["status"],
+                        })
+            except Exception as e:
+                print(f"[SearchBridge] Media search error: {e}")
+
+        return {"results": results[:60], "total": len(results)}

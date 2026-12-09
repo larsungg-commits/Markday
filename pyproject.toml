@@ -1,0 +1,14 @@
+[project]
+name = "life-os"
+version = "2.0.0"
+description = "Minimalist personal Life OS hub (Today, Calendar, Tasks, Archive, Media)"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "pywebview>=5.0.0",
+    "psutil>=7.2.2",
+    "pystray>=0.19.5",
+    "pillow>=10.0.0",
+    "pywin32>=312",
+    "todoist-api-python",
+]

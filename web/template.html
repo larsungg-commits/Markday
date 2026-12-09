@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Life OS</title>
+  <script>
+    (function () {
+      var savedTheme = localStorage.getItem('life_os_theme') || 'light';
+      if (savedTheme !== 'light' && savedTheme !== 'dark') savedTheme = 'light';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      var savedScale = localStorage.getItem('life_os_ui_scale');
+      if (!savedScale || savedScale === 'auto') {
+        var w = window.innerWidth || 1280;
+        var h = window.innerHeight || 720;
+        var autoZ = (w >= 2100 && h >= 1100) ? 1.2 : ((w >= 1650 && h >= 900) ? 1.12 : ((w >= 1480 && h >= 820) ? 1.06 : 1.0));
+        document.documentElement.style.zoom = String(autoZ);
+      } else {
+        document.documentElement.style.zoom = savedScale;
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/tabs_bundle.css">
+  <link rel="stylesheet" href="css/animations.css">
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 256 256" width="34" height="34" fill="none">
+          <defs>
+            <linearGradient id="brandBgGrad" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#141A2E"/>
+              <stop offset="100%" stop-color="#090C16"/>
+            </linearGradient>
+            <linearGradient id="brandRimGrad" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#818CF8" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="#EC4899" stop-opacity="0.65"/>
+            </linearGradient>
+            <linearGradient id="brandIndigo" x1="42" y1="42" x2="136" y2="136" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#818CF8"/>
+              <stop offset="100%" stop-color="#6366F1"/>
+            </linearGradient>
+            <linearGradient id="brandPink" x1="150" y1="42" x2="214" y2="136" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#F472B6"/>
+              <stop offset="100%" stop-color="#EC4899"/>
+            </linearGradient>
+            <linearGradient id="brandTeal" x1="42" y1="150" x2="106" y2="214" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2DD4BF"/>
+              <stop offset="100%" stop-color="#10B981"/>
+            </linearGradient>
+          </defs>
+          <rect x="12" y="12" width="232" height="232" rx="56" fill="url(#brandBgGrad)" stroke="url(#brandRimGrad)" stroke-width="8"/>
+          <rect x="42" y="42" width="94" height="94" rx="22" fill="url(#brandIndigo)"/>
+          <path d="M67 90 L83 106 L112 74" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="150" y="42" width="64" height="94" rx="22" fill="url(#brandPink)"/>
+          <rect x="42" y="150" width="64" height="64" rx="20" fill="url(#brandTeal)"/>
+          <rect x="120" y="150" width="94" height="64" rx="20" fill="#1F2942" stroke="rgba(148,163,184,0.35)" stroke-width="4"/>
+          <rect x="138" y="175" width="58" height="14" rx="7" fill="#38BDF8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Life OS</div>
+        <div class="brand-sub">Личный хаб</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-item nav-hub active" data-page="hub">
+        <span class="nav-icon-pill">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+            <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+        </span>
+        <span class="nav-label">Сегодня</span>
+      </div>
+
+      <div class="nav-item nav-calendar" data-page="calendar">
+        <span class="nav-icon-pill">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="4" rx="2"/>
+            <line x1="16" x2="16" y1="2" y2="6"/>
+            <line x1="8" x2="8" y1="2" y2="6"/>
+            <line x1="3" x2="21" y1="10" y2="10"/>
+          </svg>
+        </span>
+        <span class="nav-label">Календарь</span>
+      </div>
+
+      <div class="nav-item nav-tasks" data-page="tasks">
+        <span class="nav-icon-pill">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 11 12 14 22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </span>
+        <span class="nav-label">Задачи</span>
+        <span id="navTasksBadge" class="nav-badge" style="display: none;">0</span>
+      </div>
+
+      <div class="nav-item nav-media" data-page="media">
+        <span class="nav-icon-pill">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="20" x="2" y="2" rx="2.18"/>
+            <line x1="7" x2="7" y1="2" y2="22"/>
+            <line x1="17" x2="17" y1="2" y2="22"/>
+            <line x1="2" x2="22" y1="12" y2="12"/>
+          </svg>
+        </span>
+        <span class="nav-label">Медиа</span>
+        <span id="navMediaBadge" class="nav-badge" style="display: none;">0</span>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <button type="button" class="nav-search-btn" onclick="openGlobalSearchModal()">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span class="nav-label">Поиск...</span>
+        <span class="nav-shortcut">Ctrl+K</span>
+      </button>
+    </nav>
+
+    <!-- Compact Live Media Now Card (Drop Zone from Media) -->
+    <div class="sidebar-now-slot">
+      <div id="sidebarNowMediaCard" class="sidebar-now-card">
+        <div class="sb-now-head">
+          <span class="sb-now-title">Сейчас</span>
+          <div class="sb-now-head-actions">
+            <span id="sbNowCount" class="sb-now-count">0</span>
+            <button type="button" class="sb-now-roulette-btn" onclick="mediaController.openRoulette()" title="Рулетка: что посмотреть / поиграть?">🎲</button>
+          </div>
+        </div>
+        <div id="sidebarNowMediaList" class="sb-now-list"></div>
+        <div class="sb-now-drop-hint">Отпусти, чтобы добавить в «Сейчас»</div>
+      </div>
+    </div>
+
+    <!-- Compact Bento Task Statistics Card -->
+    <div id="sidebarStatsCard" class="sidebar-stats-card">
+      <div class="sb-stats-head">
+        <span class="sb-stats-title">Прогресс задач</span>
+        <span id="sbStatsRate" class="sb-stats-rate">0%</span>
+      </div>
+      <div class="sb-progress-track">
+        <div id="sbStatsBar" class="sb-progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="sb-stats-ratio">
+        <span>Закрыто <strong id="sbStatClosedTotal">0</strong> из <strong id="sbStatCreatedTotal">0</strong></span>
+        <span class="sb-stats-active">ост. <span id="sbStatActive">0</span></span>
+      </div>
+      <div class="sb-stats-grid">
+        <div class="sb-stat-cell" title="Закрыто с понедельника текущей недели">
+          <span id="sbStatWeekLabel" class="sb-stat-label">Эта нед.</span>
+          <span id="sbStatWeek" class="sb-stat-val">0</span>
+        </div>
+        <div class="sb-stat-cell" title="Закрыто с 1-го числа текущего месяца">
+          <span id="sbStatMonthLabel" class="sb-stat-label">Месяц</span>
+          <span id="sbStatMonth" class="sb-stat-val">0</span>
+        </div>
+        <div class="sb-stat-cell">
+          <span class="sb-stat-label">Год</span>
+          <span id="sbStatYear" class="sb-stat-val">0</span>
+        </div>
+        <div class="sb-stat-cell">
+          <span class="sb-stat-label">Всего</span>
+          <span id="sbStatAll" class="sb-stat-val">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="theme-toggle">
+        <button type="button" class="theme-btn" id="themeBtnLight" onclick="appController.setTheme('light')">Светлая</button>
+        <button type="button" class="theme-btn" id="themeBtnDark" onclick="appController.setTheme('dark')">Тёмная</button>
+      </div>
+
+      <button type="button" class="sync-pill-btn" id="sidebarSyncBtn" onclick="appController.triggerSync()" title="Синхронизировать задачи с Todoist">
+        <span class="sb-sync-dot" id="sbSyncDot"></span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+          <path d="M16 16h5v5"/>
+        </svg>
+        <span>Todoist</span>
+        <span class="sync-status-text" id="sidebarSyncStatus">—</span>
+      </button>
+
+      <div class="nav-item nav-settings" data-page="settings">
+        <span class="nav-icon-pill">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </span>
+        <span class="nav-label">Настройки</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-wrapper">
+    <main class="page-container">
+      <!-- {{VIEWS_PLACEHOLDER}} -->
+    </main>
+  </div>
+
+  <!-- {{MODALS_PLACEHOLDER}} -->
+
+  <div id="appToastContainer" class="toast-stack"></div>
+  <div id="fxParticleLayer" class="fx-particle-layer"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/hub.js"></script>
+  <script src="js/calendar.js"></script>
+  <script src="js/tasks_render.js"></script>
+  <script src="js/tasks_dnd.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/media_render.js"></script>
+  <script src="js/media.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

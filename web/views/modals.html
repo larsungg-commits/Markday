@@ -1,0 +1,303 @@
+<!-- MODALS -->
+
+<!-- 1. Edit Task Modal -->
+<div class="modal-overlay" id="editTaskModal" onclick="if(event.target===this) closeModal('editTaskModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">Редактировать задачу</div>
+      <button type="button" class="icon-btn" onclick="closeModal('editTaskModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editTaskId">
+      <input type="hidden" id="editTaskRawTitle">
+      <div class="form-field">
+        <label class="form-label" for="editTaskTitle">Название</label>
+        <input type="text" id="editTaskTitle" class="input">
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="editTaskDirection">Направление</label>
+          <select id="editTaskDirection" class="select">
+            <option value="Работа">Работа</option>
+            <option value="Учёба">Учёба</option>
+            <option value="Здоровье">Здоровье</option>
+            <option value="Быт">Быт</option>
+            <option value="Саморазвитие">Саморазвитие</option>
+            <option value="Прочее">Прочее</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="editTaskPriority">Важность / нагрузка</label>
+          <select id="editTaskPriority" class="select">
+            <option value="1">1 — Обычная</option>
+            <option value="2">2 — Важная</option>
+            <option value="3">3 — Крупная</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="editTaskDue">Дедлайн</label>
+          <input type="date" id="editTaskDue" class="input">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="editTaskTime">Время</label>
+          <input type="text" id="editTaskTime" class="input" placeholder="например 10:30 или 10:00-12:00">
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="editTaskRecurrence">Повторение</label>
+        <select id="editTaskRecurrence" class="select">
+          <option value="">Разовая</option>
+          <option value="every day">Каждый день</option>
+          <option value="every weekday">По будням</option>
+          <option value="every week">Раз в неделю</option>
+          <option value="every month">Раз в месяц</option>
+          <option value="every year">Раз в год</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="editTaskLocalPath">Папка или файл проекта (опционально)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="editTaskLocalPath" class="input" style="flex:1;" placeholder="Например: C:\Projects\MyProject">
+          <button type="button" class="btn" onclick="tasksController.pickEditLocalFolder()" title="Выбрать папку">📁 Обзор</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="closeModal('editTaskModal')">Отмена</button>
+      <button type="button" class="btn btn-primary" onclick="tasksController.saveEditModal()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Calendar Day Modal -->
+<div class="modal-overlay" id="calendarDayModal" onclick="if(event.target===this) closeModal('calendarDayModal')">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="calDayModalTitle">День</div>
+        <div class="card-meta" id="calDayModalLoad">Нагрузка: 0</div>
+      </div>
+      <button type="button" class="icon-btn" onclick="closeModal('calendarDayModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="calDaySelectedIso">
+      <div id="calDayModalTasks" class="hub-scroll-list" style="max-height: 260px;"></div>
+      <div class="nav-divider" style="margin: 4px 0;"></div>
+      <div class="form-field">
+        <label class="form-label" for="calDayQuickTitle">Добавить задачу на эту дату</label>
+        <input type="text" id="calDayQuickTitle" class="input" placeholder="Текст задачи..." onkeydown="if(event.key==='Enter') calendarController.submitDayModalTask()">
+      </div>
+      <div class="form-grid-2">
+        <select id="calDayQuickDirection" class="select">
+          <option value="Работа">Работа</option>
+          <option value="Учёба">Учёба</option>
+          <option value="Здоровье">Здоровье</option>
+          <option value="Быт" selected>Быт</option>
+          <option value="Саморазвитие">Саморазвитие</option>
+          <option value="Прочее">Прочее</option>
+        </select>
+        <input type="time" id="calDayQuickTime" class="input" title="Время (опционально)">
+      </div>
+      <div class="form-grid-2">
+        <select id="calDayQuickPriority" class="select">
+          <option value="1">Вес 1 (Обычная)</option>
+          <option value="2">Вес 2 (Важная)</option>
+          <option value="3">Вес 3 (Крупная)</option>
+        </select>
+        <select id="calDayQuickRecurrence" class="select">
+          <option value="">Разовая</option>
+          <option value="every day">Каждый день</option>
+          <option value="every weekday">По будням</option>
+          <option value="every week">Раз в неделю</option>
+          <option value="every month">Раз в месяц</option>
+          <option value="every year">Раз в год</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="closeModal('calendarDayModal')">Закрыть</button>
+      <button type="button" class="btn btn-primary" onclick="calendarController.submitDayModalTask()">Добавить на день</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Edit Media Modal -->
+<div class="modal-overlay" id="editMediaModal" onclick="if(event.target===this) closeModal('editMediaModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">Редактировать медиа</div>
+      <button type="button" class="icon-btn" onclick="closeModal('editMediaModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editMediaOrigCat">
+      <input type="hidden" id="editMediaOrigTitle">
+      <div class="form-field">
+        <label class="form-label" for="editMediaTitle">Название</label>
+        <input type="text" id="editMediaTitle" class="input">
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="editMediaCategory">Категория</label>
+          <select id="editMediaCategory" class="select">
+            <option value="games">Игры</option>
+            <option value="movies">Фильмы</option>
+            <option value="tv_series">Сериалы</option>
+            <option value="anime">Аниме</option>
+            <option value="manga">Манга</option>
+            <option value="books">Книги</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="editMediaStatus">Статус</label>
+          <select id="editMediaStatus" class="select" onchange="mediaController.toggleEditRatingField()">
+            <option value="in_progress">В процессе</option>
+            <option value="planned">В планах</option>
+            <option value="completed">Пройдено / Просмотрено</option>
+            <option value="dropped">Дропнуто</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field" id="editMediaRatingField">
+        <label class="form-label" for="editMediaRating">Оценка (0–10)</label>
+        <input type="number" step="0.1" min="0" max="10" id="editMediaRating" class="input" placeholder="например 8.5">
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="editMediaNote">Прогресс / Заметка</label>
+        <textarea id="editMediaNote" class="textarea" placeholder="Например: 2 сезон, 45 серия"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="closeModal('editMediaModal')">Отмена</button>
+      <button type="button" class="btn btn-primary" onclick="mediaController.saveEditModal()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. Complete & Rate Media Modal -->
+<div class="modal-overlay" id="rateMediaModal" onclick="if(event.target===this) closeModal('rateMediaModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="rateMediaHeaderTitle">Завершить тайтл</div>
+      <button type="button" class="icon-btn" onclick="closeModal('rateMediaModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="rateMediaCat">
+      <input type="hidden" id="rateMediaTitle">
+      <div class="form-field">
+        <label class="form-label" for="rateMediaScore">Оценка (0–10, опционально)</label>
+        <input type="number" step="0.1" min="0" max="10" id="rateMediaScore" class="input" placeholder="например 9.0">
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="rateMediaNote">Итоговая заметка</label>
+        <textarea id="rateMediaNote" class="textarea" placeholder="Короткое впечатление..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="closeModal('rateMediaModal')">Отмена</button>
+      <button type="button" class="btn btn-danger" onclick="mediaController.confirmCompleteMedia('dropped')">В дроп</button>
+      <button type="button" class="btn btn-primary" onclick="mediaController.confirmCompleteMedia('completed')">Пройдено</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Media Roulette Modal (v1 UX) -->
+<div class="modal-overlay" id="rouletteMediaModal" onclick="if(event.target===this) closeModal('rouletteMediaModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" style="display:flex; align-items:center; gap:8px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; color:var(--accent);">
+          <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M8 8h.01"/><path d="M16 16h.01"/>
+        </svg>
+        <span>Что посмотреть / поиграть?</span>
+      </div>
+      <button type="button" class="icon-btn" onclick="closeModal('rouletteMediaModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="roulettePickCategory">Категория</label>
+          <select id="roulettePickCategory" class="select">
+            <option value="all">Все категории</option>
+            <option value="games">Игры</option>
+            <option value="movies">Фильмы</option>
+            <option value="tv_series">Сериалы</option>
+            <option value="anime">Аниме</option>
+            <option value="manga">Манга</option>
+            <option value="books">Книги</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="rouletteStatusPool">Статус тайтла</label>
+          <select id="rouletteStatusPool" class="select">
+            <option value="planned">Только в планах (Бэклог)</option>
+            <option value="in_progress">В процессе</option>
+            <option value="any_active">Любой активный</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:flex-end;">
+        <div class="form-field" style="flex:1;">
+          <label class="form-label" for="rouletteTierPool">Тир / Рейтинг</label>
+          <select id="rouletteTierPool" class="select">
+            <option value="all">Любая оценка / Без оценки</option>
+            <option value="top">Высокий тир (7.5+)</option>
+            <option value="unrated">Без оценки</option>
+          </select>
+        </div>
+        <button type="button" id="rouletteSpinBtn" class="btn btn-primary" onclick="mediaController.spinRoulette()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px;">
+            <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>
+          </svg>
+          <span>Крутить!</span>
+        </button>
+      </div>
+
+      <div id="rouletteResultBox" class="roulette-result-box"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="closeModal('rouletteMediaModal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Global Search Modal (Ctrl+K) -->
+<div class="modal-overlay" id="globalSearchModal" onclick="if(event.target===this) closeModal('globalSearchModal')">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">Быстрый поиск</div>
+      <button type="button" class="icon-btn" onclick="closeModal('globalSearchModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" id="globalSearchInput" class="input" placeholder="Искать в задачах, архиве и медиа..." oninput="searchController.onInput(this.value)">
+      <div id="globalSearchResults" class="hub-scroll-list" style="max-height: 360px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 7. Move Task to Media Category Picker -->
+<div class="modal-overlay" id="moveToMediaModal" onclick="if(event.target===this) closeModal('moveToMediaModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">Перенести в Медиа</div>
+      <button type="button" class="icon-btn" onclick="closeModal('moveToMediaModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="moveMediaTaskId">
+      <div id="moveMediaTaskTitle" style="font-size:13.5px; font-weight:600; color:var(--text-main);">—</div>
+      <div class="form-field">
+        <label class="form-label" for="moveMediaNote">Заметка (опционально)</label>
+        <input type="text" id="moveMediaNote" class="input" placeholder="Например: по совету друга...">
+      </div>
+      <div class="form-field">
+        <span class="form-label">Выберите категорию (перенесётся сразу)</span>
+        <div id="moveMediaCatGrid" class="move-media-grid"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="closeModal('moveToMediaModal')">Отмена</button>
+    </div>
+  </div>
+</div>
