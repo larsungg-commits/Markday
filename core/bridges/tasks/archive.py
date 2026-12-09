@@ -33,7 +33,7 @@ def _extract_regex_date(pattern: str, raw_line: str):
 
 
 def extract_fact_date(raw_line: str):
-    return _extract_regex_date(r"\((?:Выполнено|✅):\s*(\d{2})\.(\d{2})(?:\.(\d{4}))?", raw_line)
+    return _extract_regex_date(r"\((?:Выполнено|Completed|✅):\s*(\d{2})\.(\d{2})(?:\.(\d{4}))?", raw_line)
 
 
 def extract_plan_date(raw_line: str):
@@ -68,7 +68,7 @@ def get_archived_tasks(month_filter: str = "All", sphere_filter: str = "All", se
         months = list(archive_data.keys())
 
         months_to_scan = months
-        if month_filter and month_filter not in ("All", "Все", "Все месяцы", "all"):
+        if month_filter and month_filter not in ("All", "Все", "Все месяцы", "All months", "all"):
             months_to_scan = [month_filter] if month_filter in archive_data else []
 
         by_direction = {}
@@ -82,7 +82,7 @@ def get_archived_tasks(month_filter: str = "All", sphere_filter: str = "All", se
                 direction = classify_task_to_pillar(raw_line)
                 dir_meta = get_direction_meta(direction)
                 clean_title = clean_task_display_text(raw_line)
-                clean_title = re.sub(r"\((?:Выполнено|✅):\s*[^)]+\)", "", clean_title).strip()
+                clean_title = re.sub(r"\((?:Выполнено|Completed|✅):\s*[^)]+\)", "", clean_title).strip()
 
                 if sphere_filter and sphere_filter not in ("All", "Все", "all"):
                     if direction.lower() != sphere_filter.lower():

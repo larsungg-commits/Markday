@@ -178,10 +178,12 @@ def ensure_single_instance():
         pass
 
 
-def compute_tray_status_and_reminders(api, now_dt=None, notified_keys=None):
+def compute_tray_status_and_reminders(api, now_dt=None, notified_keys=None, lang=None):
     """Builds concise tray tooltip summary and collects 15-min pre-deadline notifications."""
     now = now_dt or datetime.now()
     today_iso = now.date().isoformat()
+    active_lang = (lang or get_settings().get("language") or "ru").lower()
+    is_en = active_lang == "en"
     if notified_keys is not None:
         stale = {k for k in notified_keys if not (isinstance(k, tuple) and k and k[0] == today_iso)}
         notified_keys.difference_update(stale)
@@ -217,11 +219,16 @@ def compute_tray_status_and_reminders(api, now_dt=None, notified_keys=None):
                     if notified_keys is None or key not in notified_keys:
                         if notified_keys is not None:
                             notified_keys.add(key)
-                        notifications.append(("Скоро по плану", f"{t.get('title', 'Задача')} ({time_fmt})"))
+                        notif_title = "Coming up" if is_en else "Скоро по плану"
+                        fallback_task = "Task" if is_en else "Задача"
+                        notifications.append((notif_title, f"{t.get('title', fallback_task)} ({time_fmt})"))
     except Exception as e:
         print(f"[TrayMonitor] Status note: {e}", flush=True)
 
-    tooltip = f"Markday — Сегодня: {today_count} · Просрочено: {overdue_count}"[:120]
+    if is_en:
+        tooltip = f"Markday — Today: {today_count} · Overdue: {overdue_count}"[:120]
+    else:
+        tooltip = f"Markday — Сегодня: {today_count} · Просрочено: {overdue_count}"[:120]
     return {
         "tooltip": tooltip,
         "today": today_count,
@@ -273,11 +280,16 @@ def create_system_tray(window, api=None):
         def on_sync(icon, item):
             def _do():
                 try:
+                    cur_lang = (get_settings().get("language") or "ru").lower()
                     res = tray_api.trigger_todoist_sync(True)
-                    info = compute_tray_status_and_reminders(tray_api, notified_keys=_notified_reminders)
+                    info = compute_tray_status_and_reminders(tray_api, notified_keys=_notified_reminders, lang=cur_lang)
                     if _global_tray_icon is not None:
                         _global_tray_icon.title = info["tooltip"]
-                        msg = "Синхронизация с Todoist завершена" if isinstance(res, dict) and res.get("status") == "ok" else "Не удалось синхронизировать Todoist"
+                        ok = isinstance(res, dict) and res.get("status") == "ok"
+                        if cur_lang == "en":
+                            msg = "Todoist sync complete" if ok else "Todoist sync failed"
+                        else:
+                            msg = "Синхронизация с Todoist завершена" if ok else "Не удалось синхронизировать Todoist"
                         _global_tray_icon.notify(msg, "Markday")
                 except Exception:
                     pass
@@ -292,10 +304,11 @@ def create_system_tray(window, api=None):
             except Exception:
                 pass
 
+        tray_lang = (get_settings().get("language") or "ru").lower()
         menu = pystray.Menu(
-            pystray.MenuItem("Открыть Markday", on_open, default=True),
-            pystray.MenuItem("Синхронизировать Todoist", on_sync),
-            pystray.MenuItem("Выход", on_exit),
+            pystray.MenuItem("Open Markday" if tray_lang == "en" else "Открыть Markday", on_open, default=True),
+            pystray.MenuItem("Sync Todoist" if tray_lang == "en" else "Синхронизировать Todoist", on_sync),
+            pystray.MenuItem("Exit" if tray_lang == "en" else "Выход", on_exit),
         )
         _global_tray_icon = pystray.Icon("Markday", img, "Markday", menu)
         threading.Thread(target=_tray_monitor_loop, args=(tray_api,), daemon=True).start()

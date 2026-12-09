@@ -9,15 +9,15 @@
         </svg>
       </div>
       <div class="page-header-text">
-        <h1 class="page-header-title">Сегодня</h1>
+        <h1 class="page-header-title" data-i18n="hub.title">Сегодня</h1>
         <p class="page-header-subtitle"><span id="hubDateLabel">—</span> · <span id="hubClock" style="font-family: var(--font-mono);">--:--</span></p>
       </div>
     </div>
     <div class="page-header-actions hub-stats-pills">
-      <button type="button" class="hub-stat-chip hub-stat-btn" id="hubStatOverdueBtn" onclick="hubController.toggleTriage(true)" title="Открыть разбор просроченных задач">Просрочено: <strong id="hubStatOverdue">0</strong></button>
-      <div class="hub-stat-chip">Сегодня: <strong id="hubStatToday">0</strong></div>
-      <div class="hub-stat-chip">Закрыто: <strong id="hubStatDoneToday">0</strong></div>
-      <div class="hub-stat-chip" title="Завершённые фокус-сессии за сегодня">Фокус: <strong id="hubStatPomodoros">0</strong></div>
+      <button type="button" class="hub-stat-chip hub-stat-btn" id="hubStatOverdueBtn" onclick="hubController.toggleTriage(true)" data-i18n-title="hub.stat.overdue_title" title="Открыть разбор просроченных задач"><span data-i18n="hub.stat.overdue">Просрочено:</span> <strong id="hubStatOverdue">0</strong></button>
+      <div class="hub-stat-chip"><span data-i18n="hub.stat.today">Сегодня:</span> <strong id="hubStatToday">0</strong></div>
+      <div class="hub-stat-chip"><span data-i18n="hub.stat.done">Закрыто:</span> <strong id="hubStatDoneToday">0</strong></div>
+      <div class="hub-stat-chip" data-i18n-title="hub.stat.focus_title" title="Завершённые фокус-сессии за сегодня"><span data-i18n="hub.stat.focus">Фокус:</span> <strong id="hubStatPomodoros">0</strong></div>
     </div>
   </div>
 
@@ -27,7 +27,7 @@
       <!-- 1. Focus Cockpit + Built-in Timer -->
       <div class="card hub-cockpit-card" id="hubCockpitCard">
         <div class="card-header" style="margin-bottom: 4px;">
-          <div class="card-title">Фокус прямо сейчас</div>
+          <div class="card-title" data-i18n="hub.cockpit.title">Фокус прямо сейчас</div>
           <div class="pills-row">
             <div id="hubFocusSwitcher" class="hub-focus-switcher"></div>
             <span id="hubTimerStatus" class="tag tag-muted">Готов</span>
@@ -40,14 +40,14 @@
           <div class="hub-timer-row">
             <span id="hubTimerDisplay" class="hub-timer-display">25:00</span>
             <div id="hubTimerPresets" class="hub-timer-presets">
-              <button type="button" class="tasks-date-chip active" data-action="timer-preset" data-mins="25" data-break="0">25м</button>
-              <button type="button" class="tasks-date-chip" data-action="timer-preset" data-mins="50" data-break="0">50м</button>
-              <button type="button" class="tasks-date-chip" data-action="timer-preset" data-mins="15" data-break="0">15м</button>
-              <button type="button" class="tasks-date-chip" data-action="timer-preset" data-mins="5" data-break="1">5м пауза</button>
+              <button type="button" class="tasks-date-chip active" data-action="timer-preset" data-mins="25" data-break="0" data-i18n="hub.cockpit.p25">25м</button>
+              <button type="button" class="tasks-date-chip" data-action="timer-preset" data-mins="50" data-break="0" data-i18n="hub.cockpit.p50">50м</button>
+              <button type="button" class="tasks-date-chip" data-action="timer-preset" data-mins="15" data-break="0" data-i18n="hub.cockpit.p15">15м</button>
+              <button type="button" class="tasks-date-chip" data-action="timer-preset" data-mins="5" data-break="1" data-i18n="hub.cockpit.p5">5м пауза</button>
             </div>
             <div class="hub-timer-controls">
               <button type="button" id="hubTimerToggleBtn" class="btn btn-sm btn-primary" onclick="hubController.toggleTimer()">▶ Старт</button>
-              <button type="button" id="hubTimerResetBtn" class="btn btn-sm" onclick="hubController.resetTimer()" title="Сбросить таймер">↺</button>
+              <button type="button" id="hubTimerResetBtn" class="btn btn-sm" onclick="hubController.resetTimer()" data-i18n-title="hub.cockpit.reset_title" title="Сбросить таймер">↺</button>
             </div>
           </div>
           <div class="hub-timer-track">
@@ -59,24 +59,24 @@
       <!-- 2. Strict Plan for Today + Collapsible Overdue Triage -->
       <div class="card hub-today-card">
         <div class="card-header">
-          <div class="card-title">План на сегодня</div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="window.router.navigateTo('tasks')">Все задачи →</button>
+          <div class="card-title" data-i18n="hub.plan.title">План на сегодня</div>
+          <button type="button" class="btn btn-ghost btn-sm" data-i18n="hub.plan.all_tasks" onclick="window.router.navigateTo('tasks')">Все задачи →</button>
         </div>
 
         <div class="hub-quick-wrap">
           <div class="hub-quick-main">
-            <input type="text" id="hubQuickTitle" class="input" placeholder="Добавить дело на сегодня... (можно: 18:00 #работа !2)" oninput="hubController.onQuickTitleInput(this.value)" onkeydown="if(event.key==='Enter') hubController.submitQuickTask()">
-            <button type="button" class="btn btn-primary" onclick="hubController.submitQuickTask()">+ На сегодня</button>
+            <input type="text" id="hubQuickTitle" class="input" data-i18n-placeholder="hub.plan.placeholder" placeholder="Добавить дело на сегодня... (можно: 18:00 #работа !2)" oninput="hubController.onQuickTitleInput(this.value)" onkeydown="if(event.key==='Enter') hubController.submitQuickTask()">
+            <button type="button" class="btn btn-primary" data-i18n="hub.plan.add_btn" onclick="hubController.submitQuickTask()">+ На сегодня</button>
           </div>
           <div id="hubSmartPreview" class="smart-parse-bar"></div>
         </div>
 
         <div id="hubOverdueTriage" class="hub-triage-wrap" style="display: none;">
           <div class="hub-triage-bar">
-            <span class="hub-triage-label">Просрочено: <strong id="hubTriageCount">0</strong></span>
+            <span class="hub-triage-label"><span data-i18n="hub.stat.overdue">Просрочено:</span> <strong id="hubTriageCount">0</strong></span>
             <div class="hub-triage-actions">
-              <button type="button" class="tasks-date-chip" onclick="hubController.deferAllOverdue('today')" title="Перенести всю просрочку на сегодня">Все на сегодня</button>
-              <button type="button" class="tasks-date-chip" onclick="hubController.deferAllOverdue('tomorrow')" title="Перенести всю просрочку на завтра">Все на завтра</button>
+              <button type="button" class="tasks-date-chip" onclick="hubController.deferAllOverdue('today')" data-i18n="hub.triage.all_today" data-i18n-title="hub.triage.all_today_title" title="Перенести всю просрочку на сегодня">Все на сегодня</button>
+              <button type="button" class="tasks-date-chip" onclick="hubController.deferAllOverdue('tomorrow')" data-i18n="hub.triage.all_tomorrow" data-i18n-title="hub.triage.all_tomorrow_title" title="Перенести всю просрочку на завтра">Все на завтра</button>
               <button type="button" id="hubTriageToggleBtn" class="tasks-date-chip" onclick="hubController.toggleTriage()">Разобрать ▾</button>
             </div>
           </div>
@@ -91,47 +91,52 @@
     <div class="hub-right-col">
       <div class="card hub-done-card">
         <div class="card-header" style="margin-bottom: 8px;">
-          <div class="card-title">Сделано сегодня <span id="hubDoneTodayBadge" class="nav-badge">0</span></div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="window.router.navigateTo('tasks', { tab: 'completed' })">Архив →</button>
+          <div class="card-title"><span data-i18n="hub.done.title">Сделано сегодня</span> <span id="hubDoneTodayBadge" class="nav-badge">0</span></div>
+          <button type="button" class="btn btn-ghost btn-sm" data-i18n="hub.done.archive" onclick="window.router.navigateTo('tasks', { tab: 'completed' })">Архив →</button>
         </div>
         <div id="hubCompletedTodayList" class="hub-scroll-list"></div>
       </div>
 
       <div class="card hub-pulse-card">
         <div class="card-header" style="margin-bottom: 6px;">
-          <div class="card-title">Пульс темпа</div>
+          <div class="card-title" data-i18n="hub.pulse.title">Пульс темпа</div>
           <div class="hub-pulse-metrics">
-            <span class="hub-pulse-pill" title="Закрыто за последние 7 дней">7д: <strong id="hubPulse7d">0</strong></span>
-            <span class="hub-pulse-pill" title="Активных дней за последние 12 недель">Активных: <strong id="hubPulseActiveDays">0</strong></span>
-            <span class="hub-pulse-pill" title="Рекорд закрытых задач за 1 день">Рекорд: <strong id="hubPulseBest">0</strong></span>
+            <span class="hub-pulse-pill" data-i18n-title="hub.pulse.d7_title" title="Закрыто за последние 7 дней"><span data-i18n="hub.pulse.d7">7д:</span> <strong id="hubPulse7d">0</strong></span>
+            <span class="hub-pulse-pill" data-i18n-title="hub.pulse.active_title" title="Активных дней за последние 12 недель"><span data-i18n="hub.pulse.active">Активных:</span> <strong id="hubPulseActiveDays">0</strong></span>
+            <span class="hub-pulse-pill" data-i18n-title="hub.pulse.best_title" title="Рекорд закрытых задач за 1 день"><span data-i18n="hub.pulse.best">Рекорд:</span> <strong id="hubPulseBest">0</strong></span>
           </div>
         </div>
 
         <div class="hub-pulse-section">
           <div class="hub-pulse-subhead">
-            <span>Нагрузка на 7 дней</span>
-            <span class="card-meta">Клик по дню → Календарь</span>
+            <span data-i18n="hub.pulse.forecast">Нагрузка на 7 дней</span>
+            <span class="card-meta" data-i18n="hub.pulse.forecast_hint">Клик по дню → Календарь</span>
           </div>
           <div id="hubWeekForecast" class="hub-week-forecast"></div>
         </div>
 
         <div class="hub-pulse-section">
           <div class="hub-pulse-subhead">
-            <span>Победы за 12 недель</span>
+            <span data-i18n="hub.pulse.wins12w">Победы за 12 недель</span>
             <span id="hubPulse12wTotal" class="card-meta">0 дел</span>
           </div>
           <div class="hub-heatmap-wrap">
-            <div class="hub-heatmap-days"><span>Пн</span><span>Ср</span><span>Пт</span><span>Вс</span></div>
+            <div class="hub-heatmap-days">
+              <span data-i18n="cal.wd.mon">Пн</span>
+              <span data-i18n="cal.wd.wed">Ср</span>
+              <span data-i18n="cal.wd.fri">Пт</span>
+              <span data-i18n="cal.wd.sun">Вс</span>
+            </div>
             <div id="hubHeatmapGrid" class="hub-heatmap-grid"></div>
           </div>
           <div class="hub-heatmap-legend">
-            <span>Меньше</span>
+            <span data-i18n="hub.pulse.less">Меньше</span>
             <span class="hm-cell lv-0"></span>
             <span class="hm-cell lv-1"></span>
             <span class="hm-cell lv-2"></span>
             <span class="hm-cell lv-3"></span>
             <span class="hm-cell lv-4"></span>
-            <span>Больше</span>
+            <span data-i18n="hub.pulse.more">Больше</span>
           </div>
         </div>
       </div>

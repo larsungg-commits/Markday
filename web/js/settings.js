@@ -5,6 +5,11 @@ const settingsController = (() => {
     const cfg = force ? await pyApi.callFresh('get_settings') : await pyApi.call('get_settings');
     if (!cfg) return;
 
+    const lang = cfg.language === 'en' ? 'en' : 'ru';
+    document.getElementById('cfgLangRuBtn')?.classList.toggle('active', lang === 'ru');
+    document.getElementById('cfgLangEnBtn')?.classList.toggle('active', lang === 'en');
+    renderDataDirState(cfg);
+
     const scaleSel = document.getElementById('cfgScale');
     if (scaleSel) {
       const scaleVal = String(cfg.scale || 'auto');
@@ -18,9 +23,7 @@ const settingsController = (() => {
     const tokEl = document.getElementById('cfgTodoistToken');
     if (tokEl) {
       tokEl.value = '';
-      tokEl.placeholder = cfg.has_todoist_token
-        ? '•••••••• (сохранён в Windows Credential Manager)'
-        : 'Токен из Todoist Settings → Integrations';
+      tokEl.placeholder = i18n.t(cfg.has_todoist_token ? 'settings.token_ph_set' : 'settings.token_ph_empty');
     }
     const clearBtn = document.getElementById('cfgClearTokenBtn');
     if (clearBtn) clearBtn.style.display = cfg.has_todoist_token ? 'inline-flex' : 'none';
@@ -32,7 +35,7 @@ const settingsController = (() => {
     const badge = document.getElementById('cfgSyncConnBadge');
     if (badge) {
       const enabled = Boolean(cfg.todoist_sync_enabled && cfg.has_todoist_token);
-      badge.textContent = enabled ? '● Активна' : (cfg.has_todoist_token ? '● На паузе' : '● Нет токена');
+      badge.textContent = i18n.t(enabled ? 'settings.badge_active' : (cfg.has_todoist_token ? 'settings.badge_paused' : 'settings.badge_none'));
       badge.style.color = enabled ? 'var(--color-success)' : 'var(--text-muted)';
     }
 
@@ -48,27 +51,25 @@ const settingsController = (() => {
     if (!el) return;
     const statusRes = await pyApi.call('check_paths_status', paths);
     const files = statusRes?.files || {};
-    const labels = {
-      tasks_md: 'Задачи (tasks.md)',
-      archive_md: 'Архив задач (archive.md)',
-      media_md: 'Активное медиа (media.md)',
-      media_archive_md: 'Архив медиа (media_archive.md)'
-    };
+    const keys = ['tasks_md', 'archive_md', 'media_md', 'media_archive_md'];
 
     delegateActions(el, {
       'reveal-path': (btn) => revealPath(btn.dataset.key)
     });
-    el.innerHTML = Object.keys(labels).map((key) => {
-      const info = files[key] || { exists: false, size_str: '—', path: paths[key] || '' };
+    el.innerHTML = keys.map((key) => {
+      const info = files[key] || { exists: false, size_bytes: -1, size_str: '—', path: paths[key] || '' };
       const badgeColor = info.exists ? 'var(--color-success)' : 'var(--color-danger)';
+      const sizeText = typeof info.size_bytes === 'number'
+        ? i18n.formatFileSize(info.size_bytes, info.exists)
+        : info.size_str;
       return `
         <div class="task-row" style="padding:8px 11px;">
           <div class="task-main">
-            <div style="font-size:12.5px; font-weight:600;">${labels[key]}</div>
+            <div style="font-size:12.5px; font-weight:600;">${escapeHtml(i18n.t(`settings.file.${key}`))}</div>
             <div class="card-meta" style="font-family:var(--font-mono); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(info.path)}">${escapeHtml(info.path)}</div>
           </div>
-          <span class="tag tag-muted" style="color:${badgeColor};">${escapeHtml(info.size_str)}</span>
-          <button type="button" class="btn btn-sm" data-action="reveal-path" data-key="${escapeHtml(key)}">Папка</button>
+          <span class="tag tag-muted" style="color:${badgeColor};">${escapeHtml(sizeText)}</span>
+          <button type="button" class="btn btn-sm" data-action="reveal-path" data-key="${escapeHtml(key)}">${escapeHtml(i18n.t('settings.folder_btn'))}</button>
         </div>`;
     }).join('');
   }
@@ -91,23 +92,131 @@ const settingsController = (() => {
     const res = await pyApi.call('save_settings', payload);
     if (res && res.status === 'ok') {
       appController.applyScale(scale);
-      showToast('Настройки сохранены', 'success');
+      showToast(i18n.t('settings.toast.saved'), 'success');
       await load(true);
     } else {
-      showToast(res?.message || 'Ошибка сохранения настроек', 'error');
+      showToast(res?.message || i18n.t('settings.toast.save_err'), 'error');
+    }
+  }
+
+  function renderDataDirState(cfg) {
+    const pathEl = document.getElementById('cfgDataDirPath');
+    if (pathEl) pathEl.textContent = cfg.data_dir || '';
+    const badgeEl = document.getElementById('cfgDataDirBadge');
+    const isCustom = Boolean(cfg.is_custom_data_dir);
+    if (badgeEl) {
+      badgeEl.setAttribute('data-i18n', isCustom ? 'settings.cloud.badge_custom' : 'settings.cloud.badge_local');
+      badgeEl.textContent = i18n.t(isCustom ? 'settings.cloud.badge_custom' : 'settings.cloud.badge_local');
+      badgeEl.classList.toggle('tag-in-progress', isCustom);
+      badgeEl.classList.toggle('tag-muted', !isCustom);
+    }
+    const resetBtn = document.getElementById('cfgResetDataDirBtn');
+    if (resetBtn) resetBtn.hidden = !isCustom;
+    const mcpEl = document.getElementById('cfgMcpSnippet');
+    if (mcpEl) mcpEl.textContent = cfg.mcp_config?.snippet_json || '';
+  }
+
+  async function copyMcpConfig() {
+    const mcpEl = document.getElementById('cfgMcpSnippet');
+    let text = mcpEl ? mcpEl.textContent.trim() : '';
+    if (!text) {
+      const cfg = await pyApi.call('get_mcp_config');
+      text = cfg?.snippet_json || '';
+      if (mcpEl && text) mcpEl.textContent = text;
+    }
+    if (!text) {
+      showToast(i18n.t('settings.mcp.toast_err'), 'error');
+      return;
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast(i18n.t('settings.mcp.toast_copied'), 'success');
+    } catch (_) {
+      showToast(i18n.t('settings.mcp.toast_err'), 'error');
+    }
+  }
+
+  async function chooseDataFolder() {
+    const res = await pyApi.call('choose_data_folder');
+    if (!res || res.status === 'cancelled') return;
+    if (res.status !== 'ok') {
+      showToast(res.message || i18n.t('settings.cloud.toast_err'), 'error');
+      return;
+    }
+    let msg = i18n.t('settings.cloud.toast_unchanged');
+    if (res.mode === 'copied') {
+      msg = i18n.t('settings.cloud.toast_copied', { count: res.copied_files ?? 0 });
+    } else if (res.mode === 'linked') {
+      msg = i18n.t('settings.cloud.toast_linked');
+    }
+    showToast(msg, 'success');
+    await load(true);
+  }
+
+  async function resetDataDir() {
+    const res = await pyApi.call('reset_data_dir');
+    if (res && res.status === 'ok') {
+      showToast(i18n.t('settings.cloud.toast_reset'), 'info');
+      await load(true);
+    } else {
+      showToast(res?.message || i18n.t('settings.cloud.toast_err'), 'error');
+    }
+  }
+
+  async function openDataFolder() {
+    await pyApi.call('open_data_folder');
+  }
+
+  async function backupDataZip() {
+    const res = await pyApi.call('backup_data_zip');
+    if (!res || res.status === 'cancelled') return;
+    if (res.status === 'ok') {
+      const sizeStr = typeof i18n.formatFileSize === 'function'
+        ? i18n.formatFileSize(res.size_bytes || 0)
+        : `${Math.round((res.size_bytes || 0) / 1024)} KB`;
+      showToast(
+        i18n.t('settings.backup.toast_ok', { count: res.files_count ?? 0, size: sizeStr }),
+        'success',
+        4500,
+        res.path ? { label: i18n.t('settings.backup.open_action'), onClick: () => revealPath(res.path) } : null
+      );
+    } else {
+      showToast(res.message || i18n.t('settings.backup.toast_err'), 'error');
     }
   }
 
   async function clearToken() {
     const res = await pyApi.call('save_settings', { clear_todoist_token: true });
     if (res && res.status === 'ok') {
-      showToast('Токен Todoist удалён', 'info');
+      showToast(i18n.t('settings.toast.token_cleared'), 'info');
       await load(true);
     } else {
-      showToast(res?.message || 'Ошибка удаления токена', 'error');
+      showToast(res?.message || i18n.t('settings.toast.token_err'), 'error');
     }
   }
 
-  return { load, open, revealPath, save, clearToken };
+  return {
+    load,
+    open,
+    revealPath,
+    save,
+    clearToken,
+    chooseDataFolder,
+    resetDataDir,
+    openDataFolder,
+    backupDataZip,
+    copyMcpConfig
+  };
 })();
 window.settingsController = settingsController;

@@ -38,7 +38,7 @@ const appController = (() => {
       pyApi.call('save_settings', { scale: 'auto' });
       const sel = document.getElementById('cfgScale');
       if (sel) sel.value = 'auto';
-      showToast(`Масштаб: Авто (${Math.round(eff * 100)}%)`, 'info');
+      showToast(i18n.t('sidebar.scale.auto', { pct: Math.round(eff * 100) }), 'info');
       return;
     }
     const cur = getUiZoom();
@@ -53,7 +53,23 @@ const appController = (() => {
     pyApi.call('save_settings', { scale: String(next) });
     const sel = document.getElementById('cfgScale');
     if (sel) sel.value = String(next);
-    showToast(`Масштаб: ${Math.round(next * 100)}%`, 'info');
+    showToast(i18n.t('sidebar.scale.pct', { pct: Math.round(next * 100) }), 'info');
+  }
+
+  function applyLanguageLocal(lang) {
+    const next = i18n.setLang(lang, true);
+    document.getElementById('cfgLangRuBtn')?.classList.toggle('active', next === 'ru');
+    document.getElementById('cfgLangEnBtn')?.classList.toggle('active', next === 'en');
+    i18n.applyStaticTranslations();
+    hubController.updateHeaderClock();
+    if (latestHubData) updateSidebarStats(latestHubData);
+    reloadActivePage();
+  }
+
+  async function setLanguage(lang) {
+    const next = i18n.setLang(lang, true);
+    applyLanguageLocal(next);
+    await pyApi.call('save_settings', { language: next });
   }
 
   function applyThemeLocal(theme) {
@@ -81,11 +97,11 @@ const appController = (() => {
       btn.classList.toggle('sync-error', Boolean(!status.syncing && isErr));
       btn.title = status.last_sync_message
         ? `Todoist: ${status.last_sync_message}`
-        : 'Синхронизировать задачи с Todoist';
+        : i18n.t('sidebar.sync.title');
     }
     if (txt) {
       if (status.syncing) txt.textContent = '...';
-      else if (isErr) txt.textContent = status.last_sync_time ? `! ${status.last_sync_time}` : 'ошибка';
+      else if (isErr) txt.textContent = status.last_sync_time ? `! ${status.last_sync_time}` : i18n.t('sidebar.sync.error');
       else if (status.last_sync_time) txt.textContent = status.last_sync_time;
       else txt.textContent = '—';
     }
@@ -123,9 +139,7 @@ const appController = (() => {
     setTxt('sbStatActive', active);
     setTxt('sbStatWeek', stats.completed_week ?? 0);
     setTxt('sbStatMonth', stats.completed_month ?? 0);
-    if (stats.current_month_label) {
-      setTxt('sbStatMonthLabel', stats.current_month_label);
-    }
+    setTxt('sbStatMonthLabel', i18n.monthsNom()[new Date().getMonth()]);
     setTxt('sbStatYear', stats.completed_year ?? 0);
     setTxt('sbStatAll', closed);
 
@@ -166,28 +180,30 @@ const appController = (() => {
     }
 
     if (!list.length) {
-      container.innerHTML = `<div class="sb-now-empty">Перетащи тайтл из «Медиа» сюда или нажми 🎲${plannedCount ? ` (${plannedCount} в планах)` : ''}</div>`;
+      const plannedPart = plannedCount ? i18n.t('sidebar.now.empty_planned', { count: plannedCount }) : '';
+      container.innerHTML = `<div class="sb-now-empty">${escapeHtml(i18n.t('sidebar.now.empty') + plannedPart)}</div>`;
       return;
     }
 
     const cats = window.MEDIA_CATEGORIES || [];
     container.innerHTML = list.map((m, idx) => {
-      const meta = cats.find((c) => c.key === m.category) || { color: '#6366F1', actionVerb: 'В процессе', svg: '' };
+      const meta = cats.find((c) => c.key === m.category) || { color: '#6366F1', svg: '' };
+      const verb = i18n.mediaCatVerb(m.category);
       const isEditing = inlineSidebarMediaIdx === idx;
       const noteHtml = isEditing
-        ? `<input type="text" class="sb-now-inline-input" data-sb-media-idx="${idx}" value="${escapeHtml(m.note || '')}" placeholder="Прогресс (Enter)">`
-        : `<div class="sb-now-note" data-action="sb-media-inline" data-idx="${idx}" title="Нажмите, чтобы обновить прогресс">${m.note ? escapeHtml(m.note) : '+ указать прогресс'}</div>`;
+        ? `<input type="text" class="sb-now-inline-input" data-sb-media-idx="${idx}" value="${escapeHtml(m.note || '')}" placeholder="${escapeHtml(i18n.t('sidebar.now.inline_placeholder'))}">`
+        : `<div class="sb-now-note" data-action="sb-media-inline" data-idx="${idx}" title="${escapeHtml(i18n.t('sidebar.now.inline_title'))}">${m.note ? escapeHtml(m.note) : escapeHtml(i18n.t('sidebar.now.add_progress'))}</div>`;
       return `
         <div class="sb-now-item">
           <div class="sb-now-item-top">
             <span class="sb-now-verb" style="color:${meta.color}; background:rgba(99,102,241,0.12);">
               ${meta.svg ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:10px; height:10px;">${meta.svg}</svg>` : ''}
-              <span>${escapeHtml(meta.actionVerb)}</span>
+              <span>${escapeHtml(verb)}</span>
             </span>
             <div class="sb-now-actions">
-              <button type="button" class="sb-now-micro-btn" data-action="sb-media-inline" data-idx="${idx}" title="Обновить прогресс">✎</button>
-              <button type="button" class="sb-now-micro-btn ok" data-action="sb-media-finish" data-idx="${idx}" title="Завершить и оценить">✓</button>
-              <button type="button" class="sb-now-micro-btn" data-action="sb-media-pause" data-idx="${idx}" title="Убрать обратно в планы">↩</button>
+              <button type="button" class="sb-now-micro-btn" data-action="sb-media-inline" data-idx="${idx}" title="${escapeHtml(i18n.t('sidebar.now.edit_btn'))}">✎</button>
+              <button type="button" class="sb-now-micro-btn ok" data-action="sb-media-finish" data-idx="${idx}" title="${escapeHtml(i18n.t('sidebar.now.finish_btn'))}">✓</button>
+              <button type="button" class="sb-now-micro-btn" data-action="sb-media-pause" data-idx="${idx}" title="${escapeHtml(i18n.t('sidebar.now.pause_btn'))}">↩</button>
             </div>
           </div>
           <div class="sb-now-title-text" title="${escapeHtml(m.title)}">${escapeHtml(m.title)}</div>
@@ -214,7 +230,7 @@ const appController = (() => {
     const res = await pyApi.call('update_media_progress', item.category, item.title, (rawVal || '').trim());
     if (res && res.status === 'ok') {
       inlineSidebarMediaIdx = null;
-      showToast('Прогресс обновлён', 'success');
+      showToast(i18n.t('sidebar.now.progress_saved'), 'success');
       await refreshSidebarStats();
       if (window.router.currentPage === 'media') mediaController.load(true);
     }
@@ -236,7 +252,7 @@ const appController = (() => {
     }
     const res = await pyApi.call('update_media_item', item.category, item.title, { status: 'planned' });
     if (res && res.status === 'ok') {
-      showToast(`«${item.title}» убрано в планы`, 'info');
+      showToast(i18n.t('sidebar.now.moved_planned', { title: item.title }), 'info');
       await refreshSidebarStats();
       if (window.router.currentPage === 'media') mediaController.load(true);
     }
@@ -286,11 +302,11 @@ const appController = (() => {
           fx.burst(card, '#6366F1', 16);
           fx.pulseEl(card, 'fx-drop-land', 540);
         }
-        showToast(`«${payload.title}» теперь в «Сейчас»`, 'success');
+        showToast(i18n.t('sidebar.now.moved_now', { title: payload.title }), 'success');
         await refreshSidebarStats();
         if (window.router.currentPage === 'media') mediaController.load(true);
       } else {
-        showToast(res?.message || 'Не удалось перенести медиа', 'error');
+        showToast(res?.message || i18n.t('sidebar.now.move_err'), 'error');
       }
     });
   }
@@ -342,13 +358,13 @@ const appController = (() => {
     updateSyncBadge(status);
 
     if (res && res.status === 'ok') {
-      showToast('Синхронизация с Todoist завершена', 'success');
+      showToast(i18n.t('sidebar.sync.ok'), 'success');
       reloadActivePage();
       refreshSidebarStats();
     } else if (res && res.status === 'busy') {
-      showToast('Синхронизация уже выполняется', 'info');
+      showToast(i18n.t('sidebar.sync.busy'), 'info');
     } else {
-      showToast(res?.message || 'Не удалось синхронизироваться', 'error');
+      showToast(res?.message || i18n.t('sidebar.sync.fail'), 'error');
     }
   }
 
@@ -424,6 +440,7 @@ const appController = (() => {
 
   async function init() {
     try {
+      i18n.applyStaticTranslations();
       hubController.updateHeaderClock();
       setInterval(() => hubController.updateHeaderClock(), 15000);
 
@@ -472,6 +489,12 @@ const appController = (() => {
 
     try {
       const cfg = await pyApi.call('get_settings');
+      if (cfg && cfg.language && cfg.language !== i18n.getLang()) {
+        applyLanguageLocal(cfg.language);
+      } else {
+        document.getElementById('cfgLangRuBtn')?.classList.toggle('active', i18n.getLang() === 'ru');
+        document.getElementById('cfgLangEnBtn')?.classList.toggle('active', i18n.getLang() === 'en');
+      }
       if (cfg && cfg.theme) applyThemeLocal(cfg.theme);
       if (cfg && cfg.scale) applyScale(cfg.scale);
     } catch (e) {
@@ -498,7 +521,7 @@ const appController = (() => {
         const focusEl = document.getElementById('hubFocusList');
         if (focusEl && !focusEl.innerHTML.trim()) {
           delegateActions(focusEl, { 'reload-active': () => reloadActivePage() });
-          focusEl.innerHTML = '<div class="empty-state">Не удалось загрузить данные. <button type="button" class="btn btn-sm btn-primary" data-action="reload-active">Повторить</button></div>';
+          focusEl.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('common.load_fail'))} <button type="button" class="btn btn-sm btn-primary" data-action="reload-active">${escapeHtml(i18n.t('common.retry'))}</button></div>`;
         }
         window.addEventListener('pywebviewready', () => {
           reloadActivePage();
@@ -511,6 +534,8 @@ const appController = (() => {
   }
 
   const controller = {
+    setLanguage,
+    applyLanguageLocal,
     setTheme,
     applyScale,
     triggerSync,

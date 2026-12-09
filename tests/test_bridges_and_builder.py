@@ -180,19 +180,27 @@ class TestBridgesAndWebBuilder(unittest.TestCase):
             ]
         )
         seen = {("2026-12-01", "old", "10:00")}
-        info = desktop_app.compute_tray_status_and_reminders(fake_api, now_dt=now, notified_keys=seen)
+        info = desktop_app.compute_tray_status_and_reminders(fake_api, now_dt=now, notified_keys=seen, lang="ru")
         self.assertEqual(info["today"], 2)
         self.assertEqual(info["overdue"], 1)
         self.assertIn("Markday", info["tooltip"])
         self.assertIn("Сегодня: 2", info["tooltip"])
         self.assertIn("Просрочено: 1", info["tooltip"])
         self.assertEqual(len(info["notifications"]), 1)
+        self.assertEqual(info["notifications"][0][0], "Скоро по плану")
         self.assertIn("Очная пара", info["notifications"][0][1])
 
         # Calling again within the 15-min window must not re-fire the same reminder; stale date pruned
-        info2 = desktop_app.compute_tray_status_and_reminders(fake_api, now_dt=now, notified_keys=seen)
+        info2 = desktop_app.compute_tray_status_and_reminders(fake_api, now_dt=now, notified_keys=seen, lang="ru")
         self.assertEqual(info2["notifications"], [])
         self.assertFalse(any(k[0] == "2026-12-01" for k in seen))
+
+        # English tray status and reminder localization
+        seen_en = set()
+        info_en = desktop_app.compute_tray_status_and_reminders(fake_api, now_dt=now, notified_keys=seen_en, lang="en")
+        self.assertIn("Today: 2", info_en["tooltip"])
+        self.assertIn("Overdue: 1", info_en["tooltip"])
+        self.assertEqual(info_en["notifications"][0][0], "Coming up")
 
     def test_no_inline_event_handlers_in_js_templates(self):
         js_dir = os.path.join(BASE_DIR, "web", "js")

@@ -14,6 +14,25 @@ from core.tasks_parser import (
 )
 
 
+_DIR_EN = {
+    "Работа": "Work",
+    "Учёба": "Study",
+    "Здоровье": "Health",
+    "Быт": "Home",
+    "Саморазвитие": "Growth",
+    "Прочее": "Other",
+}
+
+_MEDIA_CAT_EN = {
+    "games": "Games",
+    "movies": "Movies",
+    "tv_series": "Series",
+    "anime": "Anime",
+    "manga": "Manga",
+    "books": "Books",
+}
+
+
 class SearchBridge(BaseBridge):
     """Unified Ctrl+K search bridge for Tasks, Archive, and Media."""
 
@@ -32,8 +51,9 @@ class SearchBridge(BaseBridge):
                     for _, task_text in tasks:
                         clean_title = clean_task_display_text(task_text)
                         direction = classify_task_to_pillar(task_text)
+                        dir_en = _DIR_EN.get(direction, "")
                         rec = get_task_recurrence_str(task_text).replace("🔁", "").replace("*", "").strip()
-                        if q in f"{clean_title} {direction} {sec_name}".lower():
+                        if q in f"{clean_title} {direction} {dir_en} {sec_name}".lower():
                             due = get_task_deadline_str(task_text)
                             meta = [direction]
                             if due:
@@ -45,6 +65,9 @@ class SearchBridge(BaseBridge):
                                 "category_label": "Задачи",
                                 "title": clean_title,
                                 "subtitle": " • ".join(meta),
+                                "direction": direction,
+                                "due": due,
+                                "recurrence": rec,
                                 "target_page": "tasks",
                                 "filter_direction": direction,
                             })
@@ -53,17 +76,25 @@ class SearchBridge(BaseBridge):
 
             # 2. Archived Tasks
             try:
-                arch = tasks_archive.get_archived_tasks("All", "All", q)
-                for t in arch.get("tasks", [])[:20]:
+                arch = tasks_archive.get_archived_tasks("All", "All", "")
+                for t in arch.get("tasks", []):
+                    dir_en = _DIR_EN.get(t["direction"], "")
+                    if q not in f"{t['title']} {t['direction']} {dir_en}".lower():
+                        continue
                     results.append({
                         "category": "archive",
                         "category_label": "Архив",
                         "title": t["title"],
                         "subtitle": f"{t['direction']} • {t.get('due') or t.get('month', '')}",
+                        "direction": t["direction"],
+                        "due": t.get("due", ""),
+                        "month": t.get("month", ""),
                         "target_page": "tasks",
                         "task_tab": "completed",
                         "filter_direction": t["direction"],
                     })
+                    if sum(1 for r in results if r["category"] == "archive") >= 20:
+                        break
             except Exception as e:
                 print(f"[SearchBridge] Archive search error: {e}")
 
@@ -76,7 +107,8 @@ class SearchBridge(BaseBridge):
                     "dropped": "Дропнуто",
                 }
                 for m in load_all_media():
-                    hay = f"{m['title']} {m.get('note', '')} {KEY_TO_LABEL.get(m['category'], '')}".lower()
+                    cat_en = _MEDIA_CAT_EN.get(m["category"], m["category"])
+                    hay = f"{m['title']} {m.get('note', '')} {KEY_TO_LABEL.get(m['category'], '')} {cat_en}".lower()
                     if q in hay:
                         rating_part = f" • ★ {m['rating']}" if m.get("rating") is not None else ""
                         results.append({
@@ -84,6 +116,7 @@ class SearchBridge(BaseBridge):
                             "category_label": "Медиа",
                             "title": m["title"],
                             "subtitle": f"{KEY_TO_LABEL.get(m['category'], m['category'])} • {status_ru.get(m['status'], m['status'])}{rating_part}",
+                            "rating": m.get("rating"),
                             "target_page": "media",
                             "media_category": m["category"],
                             "media_status": m["status"],

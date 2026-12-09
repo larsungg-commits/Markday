@@ -122,9 +122,8 @@ const mediaController = (() => {
     document.getElementById('mediaSubDroppedBtn')?.classList.toggle('active', archiveSub === 'dropped');
 
     const quickEl = document.getElementById('mediaQuickTitle');
-    const meta = CAT_MAP[categoryFilter];
-    if (quickEl && meta) {
-      quickEl.placeholder = `Добавить в «${meta.label}»... (например: Elden Ring / Начало / Сверхъестественное)`;
+    if (quickEl && CAT_MAP[categoryFilter]) {
+      quickEl.placeholder = i18n.t('media.quick_placeholder', { cat: i18n.mediaCatLabel(categoryFilter) });
     }
   }
 
@@ -198,18 +197,18 @@ const mediaController = (() => {
     const btnDone = document.getElementById('mediaSubCompletedBtn');
     const btnDrop = document.getElementById('mediaSubDroppedBtn');
 
-    if (btnAll) btnAll.textContent = `Все (${allCount})`;
+    if (btnAll) btnAll.textContent = i18n.t('media.sub.all', { count: allCount });
     if (btnDone) {
-      btnDone.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.8" style="width:11px; height:11px;"><polyline points="20 6 9 17 4 12"/></svg><span>Пройдено (${completed})</span>`;
+      btnDone.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.8" style="width:11px; height:11px;"><polyline points="20 6 9 17 4 12"/></svg><span>${escapeHtml(i18n.t('media.sub.completed', { count: completed }))}</span>`;
     }
     if (btnDrop) {
-      btnDrop.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" style="width:11px; height:11px;"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg><span>Дропнуто (${dropped})</span>`;
+      btnDrop.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" style="width:11px; height:11px;"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg><span>${escapeHtml(i18n.t('media.sub.dropped', { count: dropped }))}</span>`;
     }
   }
 
   function sortItems(list) {
     return [...list].sort((a, b) => {
-      if (sortMode === 'title') return (a.title || '').localeCompare(b.title || '', 'ru');
+      if (sortMode === 'title') return (a.title || '').localeCompare(b.title || '', i18n.getLang());
       if (sortMode === 'date_asc') return (a.added_date || '').localeCompare(b.added_date || '');
       if (sortMode === 'date_desc') return (b.added_date || '').localeCompare(a.added_date || '');
       if (a.status === 'in_progress' && b.status !== 'in_progress') return -1;
@@ -217,7 +216,7 @@ const mediaController = (() => {
       const ra = Number.isFinite(Number(a.rating)) && a.rating !== null && a.rating !== '' ? Number(a.rating) : -1;
       const rb = Number.isFinite(Number(b.rating)) && b.rating !== null && b.rating !== '' ? Number(b.rating) : -1;
       if (rb !== ra) return rb - ra;
-      return (a.title || '').localeCompare(b.title || '', 'ru');
+      return (a.title || '').localeCompare(b.title || '', i18n.getLang());
     });
   }
 
@@ -264,7 +263,7 @@ const mediaController = (() => {
     }
     const res = await pyApi.call('update_media_item', it.category, it.title, { status: 'in_progress' });
     if (res && res.status === 'ok') {
-      showToast(`«${it.title}» добавлено в «Сейчас»`, 'success');
+      showToast(i18n.t('media.toast.started', { title: it.title }), 'success');
       await load(true);
     }
   }
@@ -297,7 +296,7 @@ const mediaController = (() => {
       filtered = catList.filter((it) => it.status === 'completed' || it.status === 'dropped');
     }
 
-    const bannerHtml = isSearching ? mediaRender.renderSearchBannerHtml(CAT_MAP[categoryFilter].label, filtered.length) : '';
+    const bannerHtml = isSearching ? mediaRender.renderSearchBannerHtml(i18n.mediaCatLabel(categoryFilter), filtered.length) : '';
 
     preserveScroll(area, () => {
       if (!filtered.length) {
@@ -322,8 +321,8 @@ const mediaController = (() => {
           if (showHeaders) {
             chunks.push(`
               <div class="media-tier-header" style="--tier-rgb:${tier.rgb};">
-                <span>${tier.title}</span>
-                <span class="media-tier-count">${items.length} тайтл(ов)</span>
+                <span>${escapeHtml(i18n.mediaTierTitle(tier.key))}</span>
+                <span class="media-tier-count">${escapeHtml(i18n.t('media.tier_count', { count: items.length }))}</span>
               </div>`);
           }
           items.forEach((it) => {
@@ -349,13 +348,13 @@ const mediaController = (() => {
     const el = document.getElementById(id);
     if (!el) return { ok: true, value: null };
     if (el.validity && el.validity.badInput) {
-      return { ok: false, error: 'Оценка должна быть числом от 0 до 10' };
+      return { ok: false, error: i18n.t('media.toast.bad_rating') };
     }
     const raw = (el.value || '').trim();
     if (!raw) return { ok: true, value: null };
     const num = Number(raw.replace(',', '.'));
     if (!Number.isFinite(num) || num < 0 || num > 10) {
-      return { ok: false, error: 'Оценка должна быть от 0 до 10' };
+      return { ok: false, error: i18n.t('media.toast.bad_rating') };
     }
     return { ok: true, value: Math.round(num * 100) / 100 };
   }
@@ -364,7 +363,7 @@ const mediaController = (() => {
     const titleEl = document.getElementById('mediaQuickTitle');
     const title = (titleEl?.value || '').trim();
     if (!title) {
-      showToast('Введите название тайтла', 'info');
+      showToast(i18n.t('media.toast.enter_title'), 'info');
       return;
     }
 
@@ -390,13 +389,14 @@ const mediaController = (() => {
       if (noteEl) noteEl.value = '';
       setQuickStatus('planned');
       const isArchived = status === 'completed' || status === 'dropped';
-      showToast(isArchived ? `«${title}» добавлено в архив (${CAT_MAP[categoryFilter].label})` : `«${title}» добавлено в «${CAT_MAP[categoryFilter].label}»`, 'success');
+      const catLbl = i18n.mediaCatLabel(categoryFilter);
+      showToast(i18n.t(isArchived ? 'media.toast.added_archive' : 'media.toast.added', { title, cat: catLbl }), 'success');
       await load(true);
       if (window.fx) {
         fx.highlightAdded('#mediaContentArea', '.media-item-card', '.media-card-title', title);
       }
     } else {
-      showToast(res?.message || 'Ошибка добавления', 'error');
+      showToast(res?.message || i18n.t('common.err_add'), 'error');
     }
   }
 
@@ -410,7 +410,7 @@ const mediaController = (() => {
     }
     const res = await pyApi.call('delete_media_item', it.category, it.title);
     if (res && res.status === 'ok') {
-      showToast(`«${it.title}» удалено из медиа`, 'info');
+      showToast(i18n.t('media.toast.deleted', { title: it.title }), 'info');
       await load(true);
     }
   }
@@ -459,11 +459,11 @@ const mediaController = (() => {
     const res = await pyApi.call('update_media_item', origCat, origTitle, { title, category: cat, status, rating, note });
     if (res && res.status === 'ok') {
       closeModal('editMediaModal');
-      showToast('Обновлено', 'success');
+      showToast(i18n.t('common.updated'), 'success');
       if (window.router.currentPage === 'hub') hubController.load(true);
       await load(true);
     } else {
-      showToast(res?.message || 'Ошибка сохранения', 'error');
+      showToast(res?.message || i18n.t('common.err_save'), 'error');
     }
   }
 
@@ -475,7 +475,7 @@ const mediaController = (() => {
   function openRateModal(cat, title, note = '') {
     document.getElementById('rateMediaCat').value = cat;
     document.getElementById('rateMediaTitle').value = title;
-    document.getElementById('rateMediaHeaderTitle').textContent = `Завершить: ${title}`;
+    document.getElementById('rateMediaHeaderTitle').textContent = i18n.t('modal.rate.header', { title });
     document.getElementById('rateMediaScore').value = '';
     document.getElementById('rateMediaNote').value = note;
     openModal('rateMediaModal');
@@ -498,7 +498,7 @@ const mediaController = (() => {
     const res = await pyApi.call('update_media_item', cat, title, { status, rating, note });
     if (res && res.status === 'ok') {
       closeModal('rateMediaModal');
-      showToast(status === 'completed' ? 'Перенесено в архив медиа' : 'Отмечено как дроп', 'success');
+      showToast(i18n.t(status === 'completed' ? 'media.toast.archived' : 'media.toast.dropped'), 'success');
       if (window.router.currentPage === 'hub') hubController.load(true);
       await load(true);
     }
@@ -522,8 +522,8 @@ const mediaController = (() => {
         'roulette-view': () => viewRouletteItem()
       });
       box.innerHTML = mediaRender.renderRoulettePlaceholderHtml(
-        'Готовы к выбору?',
-        'Настройте фильтры и нажмите «Крутить!», чтобы выбрать случайный тайтл'
+        i18n.t('media.roulette.ready_title'),
+        i18n.t('media.roulette.ready_sub')
       );
     }
     openModal('rouletteMediaModal');
@@ -567,8 +567,8 @@ const mediaController = (() => {
 
     if (!pool.length) {
       box.innerHTML = mediaRender.renderRoulettePlaceholderHtml(
-        'Ничего не найдено',
-        'По заданным фильтрам нет подходящих тайтлов. Попробуйте выбрать «Все категории» или другой статус.'
+        i18n.t('media.roulette.empty_title'),
+        i18n.t('media.roulette.empty_sub')
       );
       return;
     }
@@ -610,7 +610,7 @@ const mediaController = (() => {
     const res = await pyApi.call('update_media_item', lastRouletteItem.category, lastRouletteItem.title, { status: 'in_progress' });
     if (res && res.status === 'ok') {
       closeModal('rouletteMediaModal');
-      showToast(`«${lastRouletteItem.title}» перенесено в «В процессе»`, 'success');
+      showToast(i18n.t('media.toast.roulette_started', { title: lastRouletteItem.title }), 'success');
       if (window.router.currentPage === 'hub') {
         hubController.load(true);
       } else {

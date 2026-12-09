@@ -8,14 +8,14 @@
         </svg>
       </div>
       <div class="page-header-text">
-        <h1 class="page-header-title">Настройки системы</h1>
-        <p class="page-header-subtitle">Внешний вид, синхронизация Todoist и файлы данных (Markdown)</p>
+        <h1 class="page-header-title" data-i18n="settings.title">Настройки системы</h1>
+        <p class="page-header-subtitle" data-i18n="settings.subtitle">Язык, внешний вид, синхронизация Todoist и файлы данных (Markdown)</p>
       </div>
     </div>
     <div class="page-header-actions">
       <button type="button" class="btn btn-primary" onclick="settingsController.save()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px; height:14px;"><polyline points="20 6 9 17 4 12"/></svg>
-        <span>Сохранить настройки</span>
+        <span data-i18n="settings.save_btn">Сохранить настройки</span>
       </button>
     </div>
   </div>
@@ -25,15 +25,23 @@
       <!-- Card 1: Profile & App Behavior -->
       <div class="card settings-card">
         <div class="card-header">
-          <div class="card-title">Интерфейс и поведение</div>
-          <span class="tag tag-muted">Интерфейс</span>
+          <div class="card-title" data-i18n="settings.ui_card">Интерфейс и поведение</div>
+          <span class="tag tag-muted" data-i18n="settings.ui_tag">Интерфейс</span>
+        </div>
+
+        <div class="form-field">
+          <span class="form-label" data-i18n="settings.lang">Язык интерфейса</span>
+          <div class="segmented" style="align-self: flex-start;">
+            <button type="button" class="seg-btn" id="cfgLangRuBtn" onclick="appController.setLanguage('ru')">Русский</button>
+            <button type="button" class="seg-btn" id="cfgLangEnBtn" onclick="appController.setLanguage('en')">English</button>
+          </div>
         </div>
 
         <div class="form-grid-2">
           <div class="form-field">
-            <label class="form-label" for="cfgScale">Масштаб интерфейса</label>
+            <label class="form-label" for="cfgScale" data-i18n="settings.scale">Масштаб интерфейса</label>
             <select id="cfgScale" class="select">
-              <option value="auto">Авто (под размер окна)</option>
+              <option value="auto" data-i18n="settings.scale_auto">Авто (под размер окна)</option>
               <option value="0.9">90%</option>
               <option value="1.0">100%</option>
               <option value="1.08">108%</option>
@@ -43,10 +51,10 @@
             </select>
           </div>
           <div class="form-field">
-            <span class="form-label">Тема оформления</span>
+            <span class="form-label" data-i18n="settings.theme">Тема оформления</span>
             <div class="segmented" style="align-self: flex-start;">
-              <button type="button" class="seg-btn" id="cfgThemeLightBtn" onclick="appController.setTheme('light')">Светлая</button>
-              <button type="button" class="seg-btn" id="cfgThemeDarkBtn" onclick="appController.setTheme('dark')">Тёмная</button>
+              <button type="button" class="seg-btn" id="cfgThemeLightBtn" data-i18n="sidebar.theme.light" onclick="appController.setTheme('light')">Светлая</button>
+              <button type="button" class="seg-btn" id="cfgThemeDarkBtn" data-i18n="sidebar.theme.dark" onclick="appController.setTheme('dark')">Тёмная</button>
             </div>
           </div>
         </div>
@@ -54,11 +62,11 @@
         <div class="settings-toggles">
           <label class="settings-check-row">
             <input type="checkbox" id="cfgCloseToTray">
-            <span>Сворачивать в трей при закрытии</span>
+            <span data-i18n="settings.tray">Сворачивать в трей при закрытии</span>
           </label>
           <label class="settings-check-row">
             <input type="checkbox" id="cfgAutostart">
-            <span>Автозапуск с Windows</span>
+            <span data-i18n="settings.autostart">Автозапуск с Windows</span>
           </label>
         </div>
       </div>
@@ -66,17 +74,17 @@
       <!-- Card 2: Todoist Sync -->
       <div class="card settings-card">
         <div class="card-header">
-          <div class="card-title">Интеграция Todoist</div>
-          <span id="cfgSyncConnBadge" class="tag tag-muted">Проверка...</span>
+          <div class="card-title" data-i18n="settings.todoist_card">Интеграция Todoist</div>
+          <span id="cfgSyncConnBadge" class="tag tag-muted" data-i18n="settings.checking">Проверка...</span>
         </div>
 
         <div class="settings-sync-top">
           <label class="settings-check-row">
             <input type="checkbox" id="cfgSyncEnabled">
-            <span>Фоновая синхронизация Todoist</span>
+            <span data-i18n="settings.sync_enable">Фоновая синхронизация Todoist</span>
           </label>
           <div class="form-field" style="width: 140px; flex-shrink: 0;">
-            <label class="form-label" for="cfgSyncInterval">Интервал (мин)</label>
+            <label class="form-label" for="cfgSyncInterval" data-i18n="settings.sync_interval">Интервал (мин)</label>
             <input type="number" min="1" max="120" id="cfgSyncInterval" class="input">
           </div>
         </div>
@@ -85,24 +93,56 @@
           <label class="form-label" for="cfgTodoistToken">Todoist API Token</label>
           <div style="display:flex; gap:8px; align-items:center;">
             <input type="password" id="cfgTodoistToken" class="input" style="flex:1;" placeholder="Токен из Todoist Settings → Integrations">
-            <button type="button" id="cfgClearTokenBtn" class="btn btn-sm btn-danger" style="display:none;" onclick="settingsController.clearToken()">Очистить</button>
+            <button type="button" id="cfgClearTokenBtn" class="btn btn-sm btn-danger" style="display:none;" data-i18n="settings.clear_btn" onclick="settingsController.clearToken()">Очистить</button>
           </div>
         </div>
 
         <div class="settings-card-footer">
-          <span class="card-meta">Токен хранится локально в защищённом хранилище Windows (Markday).</span>
-          <button type="button" class="btn btn-sm" onclick="appController.triggerSync()">Синхронизировать сейчас</button>
+          <span class="card-meta" data-i18n="settings.token_hint">Токен хранится локально в защищённом хранилище Windows (Markday).</span>
+          <button type="button" class="btn btn-sm" data-i18n="settings.sync_now" onclick="appController.triggerSync()">Синхронизировать сейчас</button>
         </div>
       </div>
     </div>
 
-    <!-- Card 3: Markdown Storage Paths -->
+    <!-- Card 3: Markdown Storage Paths & Cloud Sync -->
     <div class="card settings-card">
       <div class="card-header">
-        <div class="card-title">Файлы данных (Markdown)</div>
+        <div class="card-title" data-i18n="settings.files_card">Файлы данных (Markdown)</div>
         <span class="tag tag-muted" style="font-family: var(--font-mono);">Single Source of Truth</span>
       </div>
+
+      <div class="settings-storage-bar">
+        <div class="settings-storage-head">
+          <div class="settings-storage-title">
+            <span data-i18n="settings.cloud.title">Папка данных и облачная синхронизация</span>
+            <span id="cfgDataDirBadge" class="tag tag-muted" data-i18n="settings.cloud.badge_local">Локальная</span>
+          </div>
+          <div class="settings-storage-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="settingsController.chooseDataFolder()" data-i18n="settings.cloud.change_btn">Выбрать папку...</button>
+            <button type="button" id="cfgResetDataDirBtn" class="btn btn-ghost btn-sm" onclick="settingsController.resetDataDir()" data-i18n="settings.cloud.reset_btn" hidden>Сбросить</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="settingsController.openDataFolder()" data-i18n="settings.cloud.open_btn">Открыть</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="settingsController.backupDataZip()" data-i18n="settings.backup.btn">Бэкап (.zip)</button>
+          </div>
+        </div>
+        <div id="cfgDataDirPath" class="settings-storage-path"></div>
+        <p class="settings-storage-hint" data-i18n="settings.cloud.hint">Укажите папку внутри Google Drive, OneDrive, Яндекс.Диска или хранилища Obsidian — все .md-файлы будут синхронизироваться автоматически.</p>
+      </div>
+
       <div id="cfgPathsList" class="settings-paths-grid"></div>
+    </div>
+
+    <!-- Card 4: AI & MCP Server Integration -->
+    <div class="card settings-card">
+      <div class="card-header">
+        <div class="card-title" data-i18n="settings.mcp.title">AI &amp; MCP-интеграция</div>
+        <span class="tag tag-muted" style="font-family: var(--font-mono);" data-i18n="settings.mcp.badge">Claude • Cursor • Antigravity</span>
+      </div>
+
+      <div class="settings-mcp-head">
+        <p class="settings-storage-hint" data-i18n="settings.mcp.hint">Вставьте этот JSON-блок в mcp_config.json (Antigravity / Cursor) или claude_desktop_config.json (Claude Desktop), чтобы AI мог читать и обновлять ваши задачи, медиа и архив напрямую.</p>
+        <button type="button" class="btn btn-primary btn-sm" onclick="settingsController.copyMcpConfig()" data-i18n="settings.mcp.copy_btn">Скопировать конфиг</button>
+      </div>
+      <pre id="cfgMcpSnippet" class="settings-mcp-code"></pre>
     </div>
   </div>
 </section>

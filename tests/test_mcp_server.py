@@ -1,0 +1,201 @@
+from datetime import date
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+import mcp_server  # noqa: E402
+from core import mcp_tools, media_store  # noqa: E402
+from core.onboarding_seed import ensure_onboarding_seed  # noqa: E402
+from core.tasks_modules import storage as tasks_storage  # noqa: E402
+from services import settings_service, storage as cfg_storage  # noqa: E402
+
+
+class TestMcpServerAndTools(unittest.TestCase):
+    def test_protocol_and_tools_end_to_end_isolated(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ensure_onboarding_seed(tmpdir, today=date(2026, 12, 9), lang="en")
+            orig_base = cfg_storage.BASE_DIR
+            orig_data = cfg_storage.DATA_DIR
+            orig_cfg = cfg_storage.CONFIG_PATH
+            orig_tasks_file = tasks_storage.TASKS_FILE
+            orig_arch_file = tasks_storage.ARCHIVE_FILE
+            orig_json_file = tasks_storage.TASKS_JSON_FILE
+            orig_media_dir = media_store.MEDIA_DIR
+            orig_media_active = media_store.MEDIA_ACTIVE_FILE
+            orig_media_arch = media_store.MEDIA_ARCHIVE_FILE
+            try:
+                mcp_server.configure_base_dir(tmpdir)
+                tasks_storage.invalidate_tasks_file_cache(reset_config=True)
+                media_store.invalidate_media_cache(reset_config=True)
+
+                # Protocol handshake & metadata
+                init_resp = mcp_server.handle_jsonrpc_message({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {"protocolVersion": "2025-03-26", "capabilities": {}},
+                })
+                self.assertEqual(init_resp["result"]["protocolVersion"], "2025-03-26")
+                self.assertEqual(init_resp["result"]["serverInfo"]["name"], "markday")
+
+                self.assertIsNone(mcp_server.handle_jsonrpc_message({
+                    "jsonrpc": "2.0",
+                    "method": "notifications/initialized",
+                }))
+                self.assertEqual(
+                    mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 2, "method": "ping"})["result"],
+                    {},
+                )
+                err_resp = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 3, "method": "nope"})
+                self.assertEqual(err_resp["error"]["code"], -32601)
+
+                tools_resp = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
+                tool_names = [t["name"] for t in tools_resp["result"]["tools"]]
+                self.assertEqual(len(tool_names), 10)
+                self.assertIn("get_today_summary", tool_names)
+                self.assertIn("search_markday", tool_names)
+
+                res_list = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 5, "method": "resources/list"})
+                uris = [r["uri"] for r in res_list["result"]["resources"]]
+                self.assertIn("markday://tasks", uris)
+                res_read = mcp_server.handle_jsonrpc_message({
+                    "jsonrpc": "2.0",
+                    "id": 6,
+                    "method": "resources/read",
+                    "params": {"uri": "markday://tasks"},
+                })
+                self.assertEqual(res_read["result"]["contents"][0]["mimeType"], "text/markdown")
+                self.assertIn("Markday", res_read["result"]["contents"][0]["text"])
+
+                # Add task with EN sphere alias -> stored under canonical Работа
+                add_call = mcp_server.handle_jsonrpc_message({
+                    "jsonrpc": "2.0",
+                    "id": 7,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "add_task",
+                        "arguments": {
+                            "title": "MCP Pipeline Check",
+                            "sphere": "Work",
+                            "due": "2026-12-10",
+                            "priority": 2,
+                            "task_time": "15:30",
+                        },
+                    },
+                })
+                self.assertFalse(add_call["result"]["isError"])
+
+                listed, is_err = mcp_tools.dispatch_tool("list_tasks", {"sphere": "Work", "query": "MCP Pipeline Check"})
+                self.assertFalse(is_err)
+                self.assertEqual(listed["count"], 1)
+                task_item = listed["tasks"][0]
+                self.assertEqual(task_item["sphere"], "Работа")
+                self.assertEqual(task_item["due_iso"], "2026-12-10")
+                self.assertEqual(task_item["time"], "15:30")
+
+                # Reschedule and verify
+                resched, is_err = mcp_tools.dispatch_tool(
+                    "reschedule_task",
+                    {"task_id": task_item["id"], "due": "2026-12-11"},
+                )
+                self.assertFalse(is_err)
+                self.assertEqual(resched["status"], "ok")
+                listed2, _ = mcp_tools.dispatch_tool("list_tasks", {"query": "MCP Pipeline Check"})
+                self.assertEqual(listed2["tasks"][0]["due_iso"], "2026-12-11")
+                self.assertEqual(listed2["tasks"][0]["time"], "15:30")
+
+                # Complete task
+                comp, is_err = mcp_tools.dispatch_tool("complete_task", {"task_id_or_title": task_item["id"]})
+                self.assertFalse(is_err)
+                self.assertEqual(comp["status"], "ok")
+                listed3, _ = mcp_tools.dispatch_tool("list_tasks", {"query": "MCP Pipeline Check"})
+                self.assertEqual(listed3["count"], 0)
+
+                # Media tools + "series" normalization
+                m_add, is_err = mcp_tools.dispatch_tool(
+                    "add_media",
+                    {"category": "series", "title": "Severance", "status": "in_progress", "note": "S2E1"},
+                )
+                self.assertFalse(is_err)
+                self.assertEqual(m_add["status"], "ok")
+                m_upd, is_err = mcp_tools.dispatch_tool(
+                    "update_media_progress",
+                    {"category": "series", "title": "Severance", "note": "S2E4"},
+                )
+                self.assertFalse(is_err)
+                m_list, is_err = mcp_tools.dispatch_tool("list_media", {"category": "series", "status": "in_progress"})
+                self.assertFalse(is_err)
+                self.assertTrue(any(m["title"] == "Severance" and m["note"] == "S2E4" for m in m_list["items"]))
+
+                # Today summary, Search & Storage info
+                summary, is_err = mcp_tools.dispatch_tool("get_today_summary", {})
+                self.assertFalse(is_err)
+                self.assertIn("overdue", summary)
+                self.assertIn("stats", summary)
+
+                search_res, is_err = mcp_tools.dispatch_tool("search_markday", {"query": "Severance"})
+                self.assertFalse(is_err)
+                self.assertGreaterEqual(search_res["total"], 1)
+
+                storage_info, is_err = mcp_tools.dispatch_tool("get_storage_info", {})
+                self.assertFalse(is_err)
+                self.assertTrue(storage_info["data_dir"].startswith(os.path.normpath(tmpdir)))
+
+                # Verify settings exposes MCP snippet
+                mcp_cfg = settings_service.get_mcp_config()
+                parsed_snippet = json.loads(mcp_cfg["snippet_json"])
+                self.assertIn("markday", parsed_snippet["mcpServers"])
+            finally:
+                cfg_storage.BASE_DIR = orig_base
+                cfg_storage.DATA_DIR = orig_data
+                cfg_storage.CONFIG_PATH = orig_cfg
+                tasks_storage.TASKS_FILE = orig_tasks_file
+                tasks_storage.ARCHIVE_FILE = orig_arch_file
+                tasks_storage.TASKS_JSON_FILE = orig_json_file
+                tasks_storage.invalidate_tasks_file_cache(reset_config=True)
+                media_store.MEDIA_DIR = orig_media_dir
+                media_store.MEDIA_ACTIVE_FILE = orig_media_active
+                media_store.MEDIA_ARCHIVE_FILE = orig_media_arch
+                media_store.invalidate_media_cache(reset_config=True)
+
+    def test_stdio_subprocess_clean_jsonrpc_stream(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ensure_onboarding_seed(tmpdir, today=date(2026, 12, 9), lang="en")
+            req_lines = "\n".join([
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}}),
+                json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+                json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_storage_info", "arguments": {}}}),
+            ]) + "\n"
+
+            proc = subprocess.Popen(
+                [sys.executable, os.path.join(BASE_DIR, "mcp_server.py"), "--base-dir", tmpdir],
+                cwd=os.path.dirname(tmpdir),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            out_bytes, err_bytes = proc.communicate(req_lines.encode("utf-8"), timeout=15)
+            self.assertEqual(proc.returncode, 0, msg=err_bytes.decode("utf-8", errors="replace"))
+
+            out_lines = [ln for ln in out_bytes.decode("utf-8").splitlines() if ln.strip()]
+            self.assertEqual(len(out_lines), 3, msg=f"Unexpected stdout lines: {out_lines}")
+            frames = [json.loads(ln) for ln in out_lines]
+            self.assertEqual(frames[0]["id"], 1)
+            self.assertEqual(frames[1]["id"], 2)
+            self.assertEqual(len(frames[1]["result"]["tools"]), 10)
+            self.assertEqual(frames[2]["id"], 3)
+            self.assertFalse(frames[2]["result"]["isError"])
+            payload = json.loads(frames[2]["result"]["content"][0]["text"])
+            self.assertEqual(os.path.normcase(payload["data_dir"]), os.path.normcase(os.path.join(tmpdir, "Personal")))
+
+
+if __name__ == "__main__":
+    unittest.main()

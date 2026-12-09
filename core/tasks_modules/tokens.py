@@ -40,7 +40,7 @@ def inject_todoist_id(line: str, tid: str | None) -> str:
 def strip_category_prefix(text: str) -> str:
     if not text:
         return ""
-    main_spheres = r"(?:Работа|Здоровье|Бытовуха|Быт|Финансы|Саморазвитие|Учёба|Учеба|Прочее|Задачи недели|Регулярные задачи|Список регулярных задач|High Priority)"
+    main_spheres = r"(?:Работа|Здоровье|Бытовуха|Быт|Финансы|Саморазвитие|Учёба|Учеба|Прочее|Задачи недели|Регулярные задачи|Список регулярных задач|High Priority|Work|Study|Health|Home|Life|Growth|Self-Dev|Other|Weekly Tasks|Recurring Tasks)"
     sub_prefixes = r"(?:Разработка|Технологии|Обучение|Диплом|Вуз|E-com|WB|Wildberries|Kwork|Аналитика|Бизнес|Дни рождения|Аренда)"
     combined = rf"(?:{main_spheres}|{sub_prefixes})"
 
@@ -76,7 +76,7 @@ def clean_task_display_text(task_text: str) -> str:
     text = re.sub(r"^\s*-\s*\[\s*[xX/]?\s*\]\s*", "", text)
     text = re.sub(r"^\s*\[\s*[xX/]?\s*\]\s*", "", text)
     text = _strip_metadata_tokens(text)
-    text = re.sub(r"\(\s*(?:Выполнено|✅):\s*[^)]+\)", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\(\s*(?:Выполнено|Completed|✅):\s*[^)]+\)", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
     text = strip_category_prefix(text)
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
@@ -212,6 +212,17 @@ def classify_task_to_pillar(task_text: str) -> str:
         "прочее": "Прочее",
         "личное": "Прочее",
         "задачи недели": "Прочее",
+        "work": "Работа",
+        "study": "Учёба",
+        "health": "Здоровье",
+        "home": "Быт",
+        "life": "Быт",
+        "growth": "Саморазвитие",
+        "self-dev": "Саморазвитие",
+        "selfdev": "Саморазвитие",
+        "other": "Прочее",
+        "general": "Прочее",
+        "weekly tasks": "Прочее",
     }
 
     m_prefix = re.search(r"(?:\*\*)?([^*:\n]+?)(?::\*\*|\*\*:\s*|:\s*)", task_text)

@@ -9,14 +9,14 @@ import re
 import threading
 
 from core.atomic_io import AtomicFileLock as FileLock, atomic_write_file
-from services.storage import BASE_DIR, CONFIG_PATH
+import services.storage as cfg_storage
 
-TASKS_FILE = os.path.join(BASE_DIR, "Personal", "Tasks", "tasks.md")
-RECURRING_TASKS_FILE = os.path.join(BASE_DIR, "Personal", "Regular", "recurring_tasks.md")
-RECURRING_ARCHIVE_FILE = os.path.join(BASE_DIR, "Personal", "Regular", "recurring_archive.md")
-ARCHIVE_FILE = os.path.join(BASE_DIR, "Personal", "Tasks", "archive.md")
-CACHE_FILE = os.path.join(BASE_DIR, "data", "tasks_cache.json")
-TASKS_JSON_FILE = os.path.join(BASE_DIR, "Personal", "Tasks", "tasks.json")
+TASKS_FILE = os.path.join(cfg_storage.BASE_DIR, "Personal", "Tasks", "tasks.md")
+RECURRING_TASKS_FILE = os.path.join(cfg_storage.BASE_DIR, "Personal", "Regular", "recurring_tasks.md")
+RECURRING_ARCHIVE_FILE = os.path.join(cfg_storage.BASE_DIR, "Personal", "Regular", "recurring_archive.md")
+ARCHIVE_FILE = os.path.join(cfg_storage.BASE_DIR, "Personal", "Tasks", "archive.md")
+CACHE_FILE = os.path.join(cfg_storage.BASE_DIR, "data", "tasks_cache.json")
+TASKS_JSON_FILE = os.path.join(cfg_storage.BASE_DIR, "Personal", "Tasks", "tasks.json")
 
 _STORAGE_LOCK = threading.RLock()
 _last_config_mtime = -1.0
@@ -33,9 +33,16 @@ _archive_path = ""
 def resolve_paths():
     global TASKS_FILE, RECURRING_TASKS_FILE, RECURRING_ARCHIVE_FILE, ARCHIVE_FILE, TASKS_JSON_FILE, _last_config_mtime
     try:
-        if not os.path.exists(CONFIG_PATH):
+        cfg_path = cfg_storage.CONFIG_PATH
+        base_dir = cfg_storage.BASE_DIR
+        if not os.path.exists(cfg_path):
+            TASKS_FILE = os.path.join(base_dir, "Personal", "Tasks", "tasks.md")
+            RECURRING_TASKS_FILE = os.path.join(base_dir, "Personal", "Regular", "recurring_tasks.md")
+            RECURRING_ARCHIVE_FILE = os.path.join(base_dir, "Personal", "Regular", "recurring_archive.md")
+            ARCHIVE_FILE = os.path.join(base_dir, "Personal", "Tasks", "archive.md")
+            TASKS_JSON_FILE = os.path.join(base_dir, "Personal", "Tasks", "tasks.json")
             return
-        cur_mtime = os.path.getmtime(CONFIG_PATH)
+        cur_mtime = os.path.getmtime(cfg_path)
         with _STORAGE_LOCK:
             if cur_mtime == _last_config_mtime:
                 return
@@ -44,34 +51,36 @@ def resolve_paths():
                 if not p:
                     return default
                 if not os.path.isabs(p):
-                    return os.path.normpath(os.path.join(BASE_DIR, p))
-                if not os.path.exists(p) and os.path.exists(default):
-                    return default
-                return p
+                    return os.path.normpath(os.path.join(base_dir, p))
+                return os.path.normpath(p)
 
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            with open(cfg_path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
             paths = cfg.get("paths", {})
-            TASKS_FILE = _resolve(paths.get("tasks_md"), os.path.join(BASE_DIR, "Personal", "Tasks", "tasks.md"))
-            RECURRING_TASKS_FILE = _resolve(paths.get("recurring_tasks_md"), os.path.join(BASE_DIR, "Personal", "Regular", "recurring_tasks.md"))
-            RECURRING_ARCHIVE_FILE = _resolve(paths.get("recurring_archive_md"), os.path.join(BASE_DIR, "Personal", "Regular", "recurring_archive.md"))
-            ARCHIVE_FILE = _resolve(paths.get("archive_md"), os.path.join(BASE_DIR, "Personal", "Tasks", "archive.md"))
-            TASKS_JSON_FILE = os.path.join(BASE_DIR, "Personal", "Tasks", "tasks.json")
+            TASKS_FILE = _resolve(paths.get("tasks_md"), os.path.join(base_dir, "Personal", "Tasks", "tasks.md"))
+            RECURRING_TASKS_FILE = _resolve(paths.get("recurring_tasks_md"), os.path.join(base_dir, "Personal", "Regular", "recurring_tasks.md"))
+            RECURRING_ARCHIVE_FILE = _resolve(paths.get("recurring_archive_md"), os.path.join(base_dir, "Personal", "Regular", "recurring_archive.md"))
+            ARCHIVE_FILE = _resolve(paths.get("archive_md"), os.path.join(base_dir, "Personal", "Tasks", "archive.md"))
+            TASKS_JSON_FILE = os.path.join(os.path.dirname(TASKS_FILE), "tasks.json")
             _last_config_mtime = cur_mtime
     except Exception:
         pass
 
 
-def invalidate_tasks_file_cache():
-    global _tasks_cache_json, _tasks_cache_mtime, _archive_cache, _archive_mtime, _archive_path
+def invalidate_tasks_file_cache(reset_config: bool = False):
+    global _tasks_json_cache, _tasks_json_mtime, _tasks_cache_json, _tasks_cache_mtime, _archive_cache, _archive_mtime, _archive_path, _last_config_mtime
     with _STORAGE_LOCK:
         if isinstance(_tasks_file_cache, dict):
             _tasks_file_cache.clear()
+        _tasks_json_cache = None
+        _tasks_json_mtime = -1.0
         _tasks_cache_json = None
         _tasks_cache_mtime = -1.0
         _archive_cache = None
         _archive_mtime = -1.0
         _archive_path = ""
+        if reset_config:
+            _last_config_mtime = -1.0
 
 
 def update_tasks_cache():

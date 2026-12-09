@@ -13,6 +13,20 @@ DIRECTION_MAP = {d["id"]: d for d in DIRECTIONS}
 CANONICAL_DIRECTION_NAMES = [d["id"] for d in DIRECTIONS]
 
 
+_EN_ALIASES = {
+    "work": "Работа",
+    "study": "Учёба",
+    "health": "Здоровье",
+    "home": "Быт",
+    "life": "Быт",
+    "growth": "Саморазвитие",
+    "self-dev": "Саморазвитие",
+    "selfdev": "Саморазвитие",
+    "other": "Прочее",
+    "general": "Прочее",
+}
+
+
 def get_direction_meta(name: str) -> dict:
     """Returns color and display metadata for a canonical direction name."""
     if not name:
@@ -22,6 +36,8 @@ def get_direction_meta(name: str) -> dict:
         return DIRECTION_MAP["Учёба"]
     if low == "бытовуха":
         return DIRECTION_MAP["Быт"]
+    if low in _EN_ALIASES:
+        return DIRECTION_MAP[_EN_ALIASES[low]]
     for d in DIRECTIONS:
         if d["id"].lower() == low:
             return d

@@ -9,6 +9,12 @@
       var savedTheme = localStorage.getItem('life_os_theme') || 'light';
       if (savedTheme !== 'light' && savedTheme !== 'dark') savedTheme = 'light';
       document.documentElement.setAttribute('data-theme', savedTheme);
+      var savedLang = localStorage.getItem('markday_lang');
+      if (savedLang !== 'ru' && savedLang !== 'en') {
+        var navLang = String(navigator.language || '').toLowerCase();
+        savedLang = navLang.indexOf('ru') === 0 ? 'ru' : 'en';
+      }
+      document.documentElement.lang = savedLang;
       var savedScale = localStorage.getItem('life_os_ui_scale');
       if (!savedScale || savedScale === 'auto') {
         var w = window.innerWidth || 1280;
@@ -66,7 +72,7 @@
       </div>
       <div>
         <div class="brand-title">Markday</div>
-        <div class="brand-sub">Личный хаб</div>
+        <div class="brand-sub" data-i18n="sidebar.sub">Личный хаб</div>
       </div>
     </div>
 
@@ -79,7 +85,7 @@
             <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
           </svg>
         </span>
-        <span class="nav-label">Сегодня</span>
+        <span class="nav-label" data-i18n="sidebar.nav.hub">Сегодня</span>
       </div>
 
       <div class="nav-item nav-calendar" data-page="calendar">
@@ -91,7 +97,7 @@
             <line x1="3" x2="21" y1="10" y2="10"/>
           </svg>
         </span>
-        <span class="nav-label">Календарь</span>
+        <span class="nav-label" data-i18n="sidebar.nav.calendar">Календарь</span>
       </div>
 
       <div class="nav-item nav-tasks" data-page="tasks">
@@ -101,7 +107,7 @@
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
           </svg>
         </span>
-        <span class="nav-label">Задачи</span>
+        <span class="nav-label" data-i18n="sidebar.nav.tasks">Задачи</span>
         <span id="navTasksBadge" class="nav-badge" style="display: none;">0</span>
       </div>
 
@@ -114,7 +120,7 @@
             <line x1="2" x2="22" y1="12" y2="12"/>
           </svg>
         </span>
-        <span class="nav-label">Медиа</span>
+        <span class="nav-label" data-i18n="sidebar.nav.media">Медиа</span>
         <span id="navMediaBadge" class="nav-badge" style="display: none;">0</span>
       </div>
 
@@ -125,7 +131,7 @@
           <circle cx="11" cy="11" r="8"/>
           <path d="m21 21-4.3-4.3"/>
         </svg>
-        <span class="nav-label">Поиск...</span>
+        <span class="nav-label" data-i18n="sidebar.search">Поиск...</span>
         <span class="nav-shortcut">Ctrl+K</span>
       </button>
     </nav>
@@ -134,45 +140,45 @@
     <div class="sidebar-now-slot">
       <div id="sidebarNowMediaCard" class="sidebar-now-card">
         <div class="sb-now-head">
-          <span class="sb-now-title">Сейчас</span>
+          <span class="sb-now-title" data-i18n="sidebar.now.title">Сейчас</span>
           <div class="sb-now-head-actions">
             <span id="sbNowCount" class="sb-now-count">0</span>
-            <button type="button" class="sb-now-roulette-btn" onclick="mediaController.openRoulette()" title="Рулетка: что посмотреть / поиграть?">🎲</button>
+            <button type="button" class="sb-now-roulette-btn" onclick="mediaController.openRoulette()" data-i18n-title="sidebar.now.roulette_title" title="Рулетка: что посмотреть / поиграть?">🎲</button>
           </div>
         </div>
         <div id="sidebarNowMediaList" class="sb-now-list"></div>
-        <div class="sb-now-drop-hint">Отпусти, чтобы добавить в «Сейчас»</div>
+        <div class="sb-now-drop-hint" data-i18n="sidebar.now.drop_hint">Отпусти, чтобы добавить в «Сейчас»</div>
       </div>
     </div>
 
     <!-- Compact Bento Task Statistics Card -->
     <div id="sidebarStatsCard" class="sidebar-stats-card">
       <div class="sb-stats-head">
-        <span class="sb-stats-title">Прогресс задач</span>
+        <span class="sb-stats-title" data-i18n="sidebar.stats.title">Прогресс задач</span>
         <span id="sbStatsRate" class="sb-stats-rate">0%</span>
       </div>
       <div class="sb-progress-track">
         <div id="sbStatsBar" class="sb-progress-fill" style="width: 0%;"></div>
       </div>
       <div class="sb-stats-ratio">
-        <span>Закрыто <strong id="sbStatClosedTotal">0</strong> из <strong id="sbStatCreatedTotal">0</strong></span>
-        <span class="sb-stats-active">ост. <span id="sbStatActive">0</span></span>
+        <span><span data-i18n="sidebar.stats.closed">Закрыто</span> <strong id="sbStatClosedTotal">0</strong> <span data-i18n="sidebar.stats.of">из</span> <strong id="sbStatCreatedTotal">0</strong></span>
+        <span class="sb-stats-active"><span data-i18n="sidebar.stats.left">ост.</span> <span id="sbStatActive">0</span></span>
       </div>
       <div class="sb-stats-grid">
-        <div class="sb-stat-cell" title="Закрыто с понедельника текущей недели">
-          <span id="sbStatWeekLabel" class="sb-stat-label">Эта нед.</span>
+        <div class="sb-stat-cell" data-i18n-title="sidebar.stats.this_week_title" title="Закрыто с понедельника текущей недели">
+          <span id="sbStatWeekLabel" class="sb-stat-label" data-i18n="sidebar.stats.this_week">Эта нед.</span>
           <span id="sbStatWeek" class="sb-stat-val">0</span>
         </div>
-        <div class="sb-stat-cell" title="Закрыто с 1-го числа текущего месяца">
-          <span id="sbStatMonthLabel" class="sb-stat-label">Месяц</span>
+        <div class="sb-stat-cell" data-i18n-title="sidebar.stats.month_title" title="Закрыто с 1-го числа текущего месяца">
+          <span id="sbStatMonthLabel" class="sb-stat-label" data-i18n="sidebar.stats.month">Месяц</span>
           <span id="sbStatMonth" class="sb-stat-val">0</span>
         </div>
         <div class="sb-stat-cell">
-          <span class="sb-stat-label">Год</span>
+          <span class="sb-stat-label" data-i18n="sidebar.stats.year">Год</span>
           <span id="sbStatYear" class="sb-stat-val">0</span>
         </div>
         <div class="sb-stat-cell">
-          <span class="sb-stat-label">Всего</span>
+          <span class="sb-stat-label" data-i18n="sidebar.stats.total">Всего</span>
           <span id="sbStatAll" class="sb-stat-val">0</span>
         </div>
       </div>
@@ -180,11 +186,11 @@
 
     <div class="sidebar-footer">
       <div class="theme-toggle">
-        <button type="button" class="theme-btn" id="themeBtnLight" onclick="appController.setTheme('light')">Светлая</button>
-        <button type="button" class="theme-btn" id="themeBtnDark" onclick="appController.setTheme('dark')">Тёмная</button>
+        <button type="button" class="theme-btn" id="themeBtnLight" data-i18n="sidebar.theme.light" onclick="appController.setTheme('light')">Светлая</button>
+        <button type="button" class="theme-btn" id="themeBtnDark" data-i18n="sidebar.theme.dark" onclick="appController.setTheme('dark')">Тёмная</button>
       </div>
 
-      <button type="button" class="sync-pill-btn" id="sidebarSyncBtn" onclick="appController.triggerSync()" title="Синхронизировать задачи с Todoist">
+      <button type="button" class="sync-pill-btn" id="sidebarSyncBtn" onclick="appController.triggerSync()" data-i18n-title="sidebar.sync.title" title="Синхронизировать задачи с Todoist">
         <span class="sb-sync-dot" id="sbSyncDot"></span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
@@ -203,7 +209,7 @@
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
           </svg>
         </span>
-        <span class="nav-label">Настройки</span>
+        <span class="nav-label" data-i18n="sidebar.nav.settings">Настройки</span>
       </div>
     </div>
   </aside>
@@ -220,6 +226,9 @@
   <div id="appToastContainer" class="toast-stack"></div>
   <div id="fxParticleLayer" class="fx-particle-layer"></div>
 
+  <script src="js/i18n_ru.js"></script>
+  <script src="js/i18n_en.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/api.js"></script>
   <script src="js/fx.js"></script>
   <script src="js/router.js"></script>

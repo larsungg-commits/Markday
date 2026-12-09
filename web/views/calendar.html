@@ -7,15 +7,15 @@
         </svg>
       </div>
       <div class="page-header-text">
-        <h1 class="page-header-title">Календарь</h1>
-        <p class="page-header-subtitle">Тепловая карта нагрузки и планирование по дням — перетаскивайте задачи для разгрузки недели</p>
+        <h1 class="page-header-title" data-i18n="cal.title">Календарь</h1>
+        <p class="page-header-subtitle" data-i18n="cal.subtitle">Тепловая карта нагрузки и планирование по дням — перетаскивайте задачи для разгрузки недели</p>
       </div>
     </div>
     <div class="page-header-actions cal-heat-legend">
-      <span class="heat-swatch"><span class="heat-box h0"></span>Пусто</span>
-      <span class="heat-swatch"><span class="heat-box h1"></span>Легко</span>
-      <span class="heat-swatch"><span class="heat-box h2"></span>Норма</span>
-      <span class="heat-swatch"><span class="heat-box h3"></span>Перегруз</span>
+      <span class="heat-swatch"><span class="heat-box h0"></span><span data-i18n="cal.heat.empty">Пусто</span></span>
+      <span class="heat-swatch"><span class="heat-box h1"></span><span data-i18n="cal.heat.light">Легко</span></span>
+      <span class="heat-swatch"><span class="heat-box h2"></span><span data-i18n="cal.heat.norm">Норма</span></span>
+      <span class="heat-swatch"><span class="heat-box h3"></span><span data-i18n="cal.heat.heavy">Перегруз</span></span>
     </div>
   </div>
 
@@ -27,12 +27,12 @@
         <button type="button" class="btn btn-sm" onclick="calendarController.navigate(-1)">←</button>
         <span id="calMonthTitle" class="cal-month-label">—</span>
         <button type="button" class="btn btn-sm" onclick="calendarController.navigate(1)">→</button>
-        <button type="button" class="btn btn-sm" onclick="calendarController.navigate('today')">Сегодня</button>
+        <button type="button" class="btn btn-sm" data-i18n="common.today" onclick="calendarController.navigate('today')">Сегодня</button>
       </div>
 
       <div class="segmented">
-        <button type="button" class="seg-btn active" id="calTabMonth" onclick="calendarController.setMode('month')">Месяц</button>
-        <button type="button" class="seg-btn" id="calTabWeek" onclick="calendarController.setMode('week')">Неделя</button>
+        <button type="button" class="seg-btn active" id="calTabMonth" data-i18n="cal.mode.month" onclick="calendarController.setMode('month')">Месяц</button>
+        <button type="button" class="seg-btn" id="calTabWeek" data-i18n="cal.mode.week" onclick="calendarController.setMode('week')">Неделя</button>
       </div>
     </div>
   </div>
@@ -40,7 +40,7 @@
   <div class="cal-workspace">
     <div class="card cal-board-card">
       <div id="calWeekHeaders" class="cal-weekdays">
-        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+        <div data-i18n="cal.wd.mon">Пн</div><div data-i18n="cal.wd.tue">Вт</div><div data-i18n="cal.wd.wed">Ср</div><div data-i18n="cal.wd.thu">Чт</div><div data-i18n="cal.wd.fri">Пт</div><div data-i18n="cal.wd.sat">Сб</div><div data-i18n="cal.wd.sun">Вс</div>
       </div>
       <div id="calMonthGrid" class="cal-month-grid"></div>
       <div id="calWeekGrid" class="cal-week-grid" style="display: none;"></div>
@@ -50,12 +50,12 @@
       <div class="card-header" style="margin-bottom: 2px;">
         <div class="card-title" id="calRailTitle">Распланировать</div>
       </div>
-      <p class="card-meta">Просрочено или без даты — перетащите на любой день сетки</p>
+      <p class="card-meta" data-i18n="cal.rail.sub">Просрочено или без даты — перетащите на любой день сетки</p>
       <div id="calRailOverdueActions" class="cal-overdue-bar" style="display: none;">
         <span id="calOverdueCountLabel" class="cal-overdue-label">Просрочено: 0</span>
         <div class="cal-overdue-btns">
-          <button type="button" class="tasks-date-chip" onclick="calendarController.deferOverdue('today')" title="Перенести всю просрочку на сегодня">На сегодня</button>
-          <button type="button" class="tasks-date-chip" onclick="calendarController.deferOverdue('tomorrow')" title="Перенести всю просрочку на завтра">На завтра</button>
+          <button type="button" class="tasks-date-chip" data-i18n="cal.rail.to_today" data-i18n-title="hub.triage.all_today_title" onclick="calendarController.deferOverdue('today')" title="Перенести всю просрочку на сегодня">На сегодня</button>
+          <button type="button" class="tasks-date-chip" data-i18n="cal.rail.to_tomorrow" data-i18n-title="hub.triage.all_tomorrow_title" onclick="calendarController.deferOverdue('tomorrow')" title="Перенести всю просрочку на завтра">На завтра</button>
         </div>
       </div>
       <div id="calRailList" class="cal-rail-list"></div>

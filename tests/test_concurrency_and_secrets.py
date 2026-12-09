@@ -139,6 +139,31 @@ class TestConcurrencyAndSecrets(unittest.TestCase):
                 cfg_after = settings_service.get_settings()
                 self.assertFalse(cfg_after["has_todoist_token"])
 
+    def test_save_and_get_language_setting(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = os.path.join(tmpdir, "config.json")
+            with open(cfg_path, "w", encoding="utf-8") as f:
+                json.dump({"theme": "dark"}, f)
+
+            def fake_get_cfg():
+                with open(cfg_path, "r", encoding="utf-8") as rf:
+                    return json.load(rf)
+
+            def fake_save_cfg(data):
+                with open(cfg_path, "w", encoding="utf-8") as wf:
+                    json.dump(data, wf)
+                return True
+
+            with patch.object(secrets, "get_todoist_token", return_value=""), \
+                 patch.object(settings_service, "get_todoist_token", return_value=""), \
+                 patch.object(settings_service, "get_config", side_effect=fake_get_cfg), \
+                 patch.object(settings_service, "save_config", side_effect=fake_save_cfg), \
+                 patch.object(settings_service, "CONFIG_PATH", cfg_path):
+                self.assertEqual(settings_service.save_settings({"language": "en"})["status"], "ok")
+                self.assertEqual(settings_service.get_settings()["language"], "en")
+                self.assertEqual(settings_service.save_settings({"language": "ru"})["status"], "ok")
+                self.assertEqual(settings_service.get_settings()["language"], "ru")
+
     def test_get_tasks_indexed_lookup_scales_linearly(self):
         from core.bridges.tasks import crud as tasks_crud
         from core.tasks_modules import tokens

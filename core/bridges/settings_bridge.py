@@ -2,6 +2,7 @@
 Settings & System Bridge (core/bridges/settings_bridge.py).
 Handles app preferences, theme, autostart, file paths inspection, and Todoist sync status.
 """
+from datetime import date
 import os
 import subprocess
 
@@ -99,15 +100,84 @@ class SettingsBridge(BaseBridge):
                 norm = os.path.normpath(p)
                 exists = os.path.isfile(norm)
                 size_str = "Не найден"
+                size_bytes = -1
                 if exists:
                     sz = os.path.getsize(norm)
+                    size_bytes = sz
                     if sz < 1024:
                         size_str = f"{sz} Б"
                     elif sz < 1024 * 1024:
                         size_str = f"{sz / 1024:.1f} КБ"
                     else:
                         size_str = f"{sz / (1024 * 1024):.1f} МБ"
-                result[key] = {"exists": exists, "size_str": size_str, "path": norm}
+                result[key] = {"exists": exists, "size_str": size_str, "size_bytes": size_bytes, "path": norm}
             return {"status": "ok", "files": result}
         except Exception as e:
             return {"status": "error", "message": str(e)}
+
+    def choose_data_folder(self):
+        with self.lock:
+            try:
+                import webview
+
+                wins = getattr(webview, "windows", None) or []
+                if not wins:
+                    return {"status": "error", "message": "Window unavailable"}
+                cur_dir = ss.get_settings().get("data_dir", "")
+                start_dir = cur_dir if cur_dir and os.path.isdir(cur_dir) else ""
+                res = wins[0].create_file_dialog(webview.FileDialog.FOLDER, directory=start_dir)
+                if not res:
+                    return {"status": "cancelled"}
+                chosen = res[0] if isinstance(res, (list, tuple)) else str(res)
+                if not chosen:
+                    return {"status": "cancelled"}
+                return ss.set_data_dir(chosen)
+            except Exception as e:
+                return {"status": "error", "message": str(e)}
+
+    def set_data_dir(self, new_dir: str):
+        with self.lock:
+            return ss.set_data_dir(new_dir)
+
+    def reset_data_dir(self):
+        with self.lock:
+            return ss.reset_data_dir()
+
+    def open_data_folder(self):
+        try:
+            data_dir = ss.get_settings().get("data_dir", "")
+            if not data_dir:
+                return {"status": "error", "message": "Data folder not configured"}
+            os.makedirs(data_dir, exist_ok=True)
+            subprocess.Popen(["explorer", os.path.normpath(data_dir)])
+            return {"status": "ok"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def backup_data_zip(self, dest_path: str = ""):
+        with self.lock:
+            try:
+                target = str(dest_path or "").strip()
+                if not target:
+                    import webview
+
+                    wins = getattr(webview, "windows", None) or []
+                    if not wins:
+                        return {"status": "error", "message": "Window unavailable"}
+                    default_name = f"Markday_Backup_{date.today().isoformat()}.zip"
+                    res = wins[0].create_file_dialog(
+                        webview.FileDialog.SAVE,
+                        save_filename=default_name,
+                        file_types=("ZIP Archive (*.zip)",),
+                    )
+                    if not res:
+                        return {"status": "cancelled"}
+                    target = res[0] if isinstance(res, (list, tuple)) else str(res)
+                if not target:
+                    return {"status": "cancelled"}
+                return ss.create_data_backup(target)
+            except Exception as e:
+                return {"status": "error", "message": str(e)}
+
+    def get_mcp_config(self):
+        return ss.get_mcp_config()

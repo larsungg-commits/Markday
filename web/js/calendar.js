@@ -7,11 +7,6 @@ const calendarController = (() => {
   let calData = { days: {}, overdue: [], unscheduled: [] };
   let draggedTaskId = null;
 
-  const MONTHS_RU = [
-    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
-  ];
-
   function matchesDir(t) {
     return directionFilter === 'All' || t.direction === directionFilter;
   }
@@ -169,7 +164,7 @@ const calendarController = (() => {
           fx.burst(rail, '#6366F1', 14);
           fx.pulseEl(rail, 'fx-drop-land', 540);
         }
-        showToast('Дата снята — задача перенесена в «Распланировать»', 'info');
+        showToast(i18n.t('cal.toast.unassigned'), 'info');
         await load(true);
         appController.refreshSidebarStats();
       }
@@ -196,7 +191,7 @@ const calendarController = (() => {
 
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
-    if (titleEl) titleEl.textContent = `${MONTHS_RU[month]} ${year}`;
+    if (titleEl) titleEl.textContent = `${i18n.monthsNom()[month]} ${year}`;
 
     const firstDay = new Date(year, month, 1);
     const firstIdx = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
@@ -232,8 +227,8 @@ const calendarController = (() => {
         </div>
       `).join('');
 
-      const more = bucket.count > 3 ? `<div class="cal-more-hint">+ ещё ${bucket.count - 3}</div>` : '';
-      const loadBadge = bucket.count > 0 ? `<span class="cal-load-pill" title="Задач: ${bucket.count}, вес: ${bucket.weight_sum}">${bucket.count}</span>` : '';
+      const more = bucket.count > 3 ? `<div class="cal-more-hint">${escapeHtml(i18n.t('cal.more', { count: bucket.count - 3 }))}</div>` : '';
+      const loadBadge = bucket.count > 0 ? `<span class="cal-load-pill" title="${escapeHtml(i18n.t('cal.day_tip', { count: bucket.count, weight: bucket.weight_sum }))}">${bucket.count}</span>` : '';
 
       html += `
         <div class="cal-day-cell ${isCur ? '' : 'other-month'} ${isToday ? 'today' : ''}"
@@ -255,9 +250,9 @@ const calendarController = (() => {
   function renderTaskMetaHtml(t) {
     return `
       <div class="task-meta-line">
-        <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(t.direction)}</span>
+        <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(i18n.dirLabel(t.direction))}</span>
         ${t.time ? `<span class="tag tag-muted">${escapeHtml(t.time)}</span>` : ''}
-        ${t.priority > 1 ? `<span class="tag tag-muted">вес ${t.priority}</span>` : ''}
+        ${t.priority > 1 ? `<span class="tag tag-muted">${escapeHtml(i18n.t('cal.weight_tag', { n: t.priority }))}</span>` : ''}
       </div>`;
   }
 
@@ -275,10 +270,10 @@ const calendarController = (() => {
     sunday.setDate(monday.getDate() + 6);
 
     if (titleEl) {
-      titleEl.textContent = `${monday.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })} — ${sunday.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}`;
+      titleEl.textContent = `${monday.toLocaleDateString(i18n.locale(), { day: 'numeric', month: 'short' })} — ${sunday.toLocaleDateString(i18n.locale(), { day: 'numeric', month: 'short' })}`;
     }
 
-    const DAY_NAMES = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const DAY_NAMES = i18n.weekdaysMon();
     const todayIso = formatLocalIso(new Date());
 
     let html = '';
@@ -311,7 +306,7 @@ const calendarController = (() => {
             <strong style="${isToday ? 'color:var(--accent);' : ''}">${DAY_NAMES[i]}, ${d.getDate()}</strong>
             <span class="cal-load-pill">${bucket.count}</span>
           </div>
-          <div class="cal-week-list">${cards || '<div class="card-meta" style="text-align:center;padding-top:16px;">Свободно</div>'}</div>
+          <div class="cal-week-list">${cards || `<div class="card-meta" style="text-align:center;padding-top:16px;">${escapeHtml(i18n.t('cal.free'))}</div>`}</div>
         </div>
       `;
     }
@@ -329,16 +324,16 @@ const calendarController = (() => {
     const overdue = (calData.overdue || []).filter(matchesDir);
     const unscheduled = (calData.unscheduled || []).filter(matchesDir);
     const items = [
-      ...overdue.map((t) => ({ ...t, _tag: `просрочено ${t.due}` })),
-      ...unscheduled.map((t) => ({ ...t, _tag: 'без даты' }))
+      ...overdue.map((t) => ({ ...t, _tag: i18n.t('cal.tag.overdue', { date: t.due }) })),
+      ...unscheduled.map((t) => ({ ...t, _tag: i18n.t('cal.tag.no_date') }))
     ];
-    if (titleEl) titleEl.textContent = `Распланировать (${items.length})`;
+    if (titleEl) titleEl.textContent = i18n.t('cal.rail.title_cnt', { count: items.length });
 
     if (overdueBar) overdueBar.style.display = overdue.length > 0 ? 'flex' : 'none';
-    if (overdueLbl) overdueLbl.textContent = `Просрочено: ${overdue.length}`;
+    if (overdueLbl) overdueLbl.textContent = `${i18n.t('hub.stat.overdue')} ${overdue.length}`;
 
     if (!items.length) {
-      listEl.innerHTML = '<div class="empty-state">Все задачи распределены по датам.</div>';
+      listEl.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('cal.rail.empty'))}</div>`;
       return;
     }
 
@@ -346,7 +341,7 @@ const calendarController = (() => {
       <div class="cal-rail-item" draggable="true" data-task-id="${escapeHtml(t.id)}">
         <div style="font-weight:600; color:var(--text-main);">${escapeHtml(t.title)}</div>
         <div class="task-meta-line">
-          <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(t.direction)}</span>
+          <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(i18n.dirLabel(t.direction))}</span>
           <span class="tag ${t.is_overdue ? 'tag-date overdue' : 'tag-muted'}">${escapeHtml(t._tag)}</span>
         </div>
       </div>
@@ -363,11 +358,11 @@ const calendarController = (() => {
       if (res && res.status === 'ok') moved += 1;
     }
     if (moved > 0) {
-      showToast(`Перенесено задач: ${moved}`, 'success');
+      showToast(i18n.t('cal.toast.moved', { count: moved }), 'success');
       await load(true);
       appController.refreshSidebarStats();
     } else {
-      showToast('Не удалось перенести просроченные задачи', 'error');
+      showToast(i18n.t('cal.toast.move_fail'), 'error');
     }
   }
 
@@ -394,7 +389,7 @@ const calendarController = (() => {
 
     const res = await pyApi.call('assign_task_time', id, targetIso, null);
     if (res && res.status === 'ok') {
-      showToast(`Дата обновлена: ${targetIso.split('-').reverse().join('.')}`, 'success');
+      showToast(i18n.t('cal.toast.updated', { date: targetIso.split('-').reverse().join('.') }), 'success');
       await load(true);
       appController.refreshSidebarStats();
       if (window.fx) {
@@ -405,19 +400,23 @@ const calendarController = (() => {
         }
       }
     } else {
-      showToast(res?.message || 'Не удалось перенести задачу', 'error');
+      showToast(res?.message || i18n.t('cal.toast.drop_err'), 'error');
     }
   }
 
   function openDayModal(iso) {
     const bucket = getDayBucket(iso);
     const dt = new Date(`${iso}T00:00:00`);
-    const label = dt.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    const label = dt.toLocaleDateString(i18n.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
     document.getElementById('calDaySelectedIso').value = iso;
     document.getElementById('calDayModalTitle').textContent = label.charAt(0).toUpperCase() + label.slice(1);
-    const loadNames = ['Пусто', 'Лёгкий день', 'Умеренная нагрузка', 'Перегруженный день'];
-    document.getElementById('calDayModalLoad').textContent = `${loadNames[bucket.heat_level]} · задач: ${bucket.count}, вес: ${bucket.weight_sum}`;
+    const loadNames = i18n.t('cal.modal.load_names');
+    document.getElementById('calDayModalLoad').textContent = i18n.t('cal.modal.load_fmt', {
+      name: loadNames[bucket.heat_level] || '',
+      count: bucket.count,
+      weight: bucket.weight_sum
+    });
 
     const tasksEl = document.getElementById('calDayModalTasks');
     delegateActions(tasksEl, {
@@ -425,16 +424,16 @@ const calendarController = (() => {
       'edit-modal-task': (el) => openEditTask(el.dataset.id)
     });
     if (!bucket.tasks.length) {
-      tasksEl.innerHTML = '<div class="empty-state">На этот день задач нет.</div>';
+      tasksEl.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('cal.modal.empty'))}</div>`;
     } else {
       tasksEl.innerHTML = bucket.tasks.map((t) => `
         <div class="task-row">
-          <button type="button" class="task-check" data-action="complete-modal-task" data-id="${escapeHtml(t.id)}" data-iso="${iso}" title="Выполнить">✓</button>
+          <button type="button" class="task-check" data-action="complete-modal-task" data-id="${escapeHtml(t.id)}" data-iso="${iso}" title="${escapeHtml(i18n.t('common.complete'))}">✓</button>
           <div class="task-main">
-            <div class="task-title task-title-clickable" data-action="edit-modal-task" data-id="${escapeHtml(t.id)}" title="Нажмите, чтобы редактировать">${escapeHtml(t.title)}</div>
+            <div class="task-title task-title-clickable" data-action="edit-modal-task" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('hub.cockpit.click_edit'))}">${escapeHtml(t.title)}</div>
             ${renderTaskMetaHtml(t)}
           </div>
-          <button type="button" class="icon-btn" data-action="edit-modal-task" data-id="${escapeHtml(t.id)}" title="Редактировать">✎</button>
+          <button type="button" class="icon-btn" data-action="edit-modal-task" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('common.edit'))}">✎</button>
         </div>
       `).join('');
     }
@@ -474,12 +473,12 @@ const calendarController = (() => {
 
     const res = await pyApi.call('add_task', parsed.title, dir, parsed.due || iso, prio, null, rec, time);
     if (res && res.status === 'ok') {
-      showToast('Задача добавлена в календарь', 'success');
+      showToast(i18n.t('cal.modal.added'), 'success');
       await load(true);
       appController.refreshSidebarStats();
       openDayModal(iso);
     } else {
-      showToast(res?.message || 'Ошибка добавления', 'error');
+      showToast(res?.message || i18n.t('common.err_add'), 'error');
     }
   }
 

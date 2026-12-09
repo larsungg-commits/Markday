@@ -46,9 +46,29 @@ const searchController = (() => {
     const input = document.getElementById('globalSearchInput');
     const resEl = document.getElementById('globalSearchResults');
     if (input) input.value = '';
-    if (resEl) resEl.innerHTML = '<div class="empty-state">Начните вводить запрос для поиска по задачам, архиву и медиа...</div>';
+    if (resEl) resEl.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('search.hint'))}</div>`;
     openModal('globalSearchModal');
     setTimeout(() => input?.focus(), 60);
+  }
+
+  function buildResultMeta(r) {
+    const catKey = `search.cat.${r.category}`;
+    const catLabel = i18n.t(catKey) !== catKey ? i18n.t(catKey) : (r.category_label || '');
+    let subtitle = r.subtitle || '';
+    if (r.category === 'tasks' && r.direction) {
+      const parts = [i18n.dirLabel(r.direction)];
+      if (r.due) parts.push(r.due);
+      if (r.recurrence) parts.push(i18n.t('search.repeat', { rec: i18n.recurrenceLabel(r.recurrence) }));
+      subtitle = parts.join(' • ');
+    } else if (r.category === 'archive' && r.direction) {
+      const tail = r.due || i18n.formatMonthHeader(r.month || '');
+      subtitle = tail ? `${i18n.dirLabel(r.direction)} • ${tail}` : i18n.dirLabel(r.direction);
+    } else if (r.category === 'media' && r.media_category) {
+      const parts = [i18n.mediaCatLabel(r.media_category), i18n.mediaStatusLabel(r.media_status || 'planned')];
+      if (r.rating !== null && r.rating !== undefined) parts.push(`★ ${r.rating}`);
+      subtitle = parts.join(' • ');
+    }
+    return { catLabel, subtitle };
   }
 
   const onInput = debounce(async (query) => {
@@ -57,7 +77,7 @@ const searchController = (() => {
     if (!query || !query.trim()) {
       latestResults = [];
       selectedIdx = 0;
-      resEl.innerHTML = '<div class="empty-state">Начните вводить запрос...</div>';
+      resEl.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('search.hint_short'))}</div>`;
       return;
     }
 
@@ -65,24 +85,26 @@ const searchController = (() => {
     latestResults = res?.results || [];
     selectedIdx = 0;
     if (!latestResults.length) {
-      resEl.innerHTML = '<div class="empty-state">Ничего не найдено.</div>';
+      resEl.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('search.empty'))}</div>`;
       return;
     }
 
     delegateActions(resEl, {
       'select-result': (el) => select(parseInt(el.dataset.idx, 10))
     });
-    resEl.innerHTML = latestResults.map((r, idx) => `
+    resEl.innerHTML = latestResults.map((r, idx) => {
+      const meta = buildResultMeta(r);
+      return `
       <div class="task-row ${idx === 0 ? 'search-item-active' : ''}" style="cursor:pointer;" data-action="select-result" data-idx="${idx}">
         <div class="task-main">
           <div class="task-title">${escapeHtml(r.title)}</div>
           <div class="task-meta-line">
-            <span class="tag tag-muted">${escapeHtml(r.category_label)}</span>
-            <span class="card-meta">${escapeHtml(r.subtitle || '')}</span>
+            <span class="tag tag-muted">${escapeHtml(meta.catLabel)}</span>
+            <span class="card-meta">${escapeHtml(meta.subtitle)}</span>
           </div>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }, 180);
 
   function select(idx) {

@@ -78,12 +78,12 @@ const hubController = (() => {
     if (disp) disp.textContent = formatTimer(timerLeftSec);
     const pct = timerTotalSec > 0 ? Math.min(100, Math.round(((timerTotalSec - timerLeftSec) / timerTotalSec) * 100)) : 0;
     if (bar) bar.style.width = `${pct}%`;
-    if (toggleBtn) toggleBtn.textContent = timerRunning ? '❚❚ Пауза' : '▶ Старт';
+    if (toggleBtn) toggleBtn.textContent = timerRunning ? i18n.t('hub.cockpit.pause') : i18n.t('hub.cockpit.start');
     if (cardEl) cardEl.classList.toggle('timer-running', timerRunning);
     if (statusEl) {
-      if (timerRunning) statusEl.textContent = timerIsBreak ? 'Перерыв' : 'В фокусе';
-      else if (timerLeftSec < timerTotalSec) statusEl.textContent = 'На паузе';
-      else statusEl.textContent = timerIsBreak ? 'Пауза' : 'Готов';
+      if (timerRunning) statusEl.textContent = i18n.t(timerIsBreak ? 'hub.cockpit.break_running' : 'hub.cockpit.running');
+      else if (timerLeftSec < timerTotalSec) statusEl.textContent = i18n.t('hub.cockpit.paused');
+      else statusEl.textContent = i18n.t(timerIsBreak ? 'hub.cockpit.break_ready' : 'hub.cockpit.ready');
     }
     syncCockpitIdleState();
   }
@@ -135,9 +135,9 @@ const hubController = (() => {
         playTimerChime();
         if (!timerIsBreak) {
           incrementPomodoroCount();
-          showToast('Фокус-сессия завершена! Можно сделать паузу 5м.', 'success', 4500);
+          showToast(i18n.t('hub.cockpit.focus_done'), 'success', 4500);
         } else {
-          showToast('Перерыв окончен — возвращаемся к фокусу!', 'info', 4000);
+          showToast(i18n.t('hub.cockpit.break_done'), 'info', 4000);
         }
         return;
       }
@@ -166,11 +166,11 @@ const hubController = (() => {
     const dateEl = document.getElementById('hubDateLabel');
     const clockEl = document.getElementById('hubClock');
     if (dateEl) {
-      const formatted = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+      const formatted = now.toLocaleDateString(i18n.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
       dateEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
     }
     if (clockEl) {
-      clockEl.textContent = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      clockEl.textContent = now.toLocaleTimeString(i18n.locale(), { hour: '2-digit', minute: '2-digit' });
     }
   }
 
@@ -251,7 +251,7 @@ const hubController = (() => {
     syncCockpitIdleState(inProgress.length);
 
     if (!inProgress.length) {
-      body.innerHTML = '<div class="hub-cockpit-empty">Нет активной задачи — нажми ▶ на деле ниже или работай по свободному таймеру.</div>';
+      body.innerHTML = `<div class="hub-cockpit-empty">${escapeHtml(i18n.t('hub.cockpit.empty'))}</div>`;
       return;
     }
 
@@ -268,19 +268,19 @@ const hubController = (() => {
       <div class="hub-cockpit-task">
         <div class="hub-cockpit-task-top">
           <div style="min-width:0; flex:1;">
-            <div class="hub-cockpit-task-title" data-action="open-edit" data-id="${escapeHtml(current.id)}" title="Нажмите, чтобы редактировать">${escapeHtml(current.title)}</div>
+            <div class="hub-cockpit-task-title" data-action="open-edit" data-id="${escapeHtml(current.id)}" title="${escapeHtml(i18n.t('hub.cockpit.click_edit'))}">${escapeHtml(current.title)}</div>
             <div class="task-meta-line" style="margin-top:5px;">
-              <span class="tag" style="color:${current.direction_color}; background:${current.direction_bg};">${escapeHtml(current.direction)}</span>
+              <span class="tag" style="color:${current.direction_color}; background:${current.direction_bg};">${escapeHtml(i18n.dirLabel(current.direction))}</span>
               ${duePart}${timePart}
               <button type="button" class="tag tag-muted" style="border:none;cursor:pointer;" data-action="toggle-subtasks" data-id="${escapeHtml(current.id)}">
-                ${subs.length ? `✓ ${doneSubs}/${subs.length}` : '+ шаги'}
+                ${subs.length ? `✓ ${doneSubs}/${subs.length}` : escapeHtml(i18n.t('hub.cockpit.add_steps'))}
               </button>
             </div>
           </div>
           <div class="pills-row" style="flex-shrink:0;">
             ${renderTaskFolderBtnHtml(current)}
-            <button type="button" class="btn btn-sm" data-action="toggle-in-progress" data-id="${escapeHtml(current.id)}" title="Убрать из фокуса">Пауза</button>
-            <button type="button" class="btn btn-sm btn-primary" data-action="complete-task" data-id="${escapeHtml(current.id)}">✓ Готово</button>
+            <button type="button" class="btn btn-sm" data-action="toggle-in-progress" data-id="${escapeHtml(current.id)}" title="${escapeHtml(i18n.t('hub.cockpit.unfocus_title'))}">${escapeHtml(i18n.t('hub.cockpit.unfocus'))}</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="complete-task" data-id="${escapeHtml(current.id)}">${escapeHtml(i18n.t('hub.cockpit.done_btn'))}</button>
           </div>
         </div>
         ${subsHtml}
@@ -302,7 +302,7 @@ const hubController = (() => {
 
     wrap.style.display = 'flex';
     if (cntEl) cntEl.textContent = overdue.length;
-    if (toggleBtn) toggleBtn.textContent = triageExpanded ? 'Свернуть ▴' : 'Разобрать ▾';
+    if (toggleBtn) toggleBtn.textContent = triageExpanded ? i18n.t('hub.triage.collapse') : i18n.t('hub.triage.expand');
     listEl.style.display = triageExpanded ? 'flex' : 'none';
 
     if (!triageExpanded) return;
@@ -319,14 +319,14 @@ const hubController = (() => {
         <div class="task-main">
           <div class="task-title task-title-clickable" data-action="open-edit" data-id="${escapeHtml(t.id)}">${escapeHtml(t.title)}</div>
           <div class="task-meta-line">
-            <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(t.direction)}</span>
+            <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(i18n.dirLabel(t.direction))}</span>
             ${t.due ? `<span class="tag tag-date overdue">${escapeHtml(t.due)}</span>` : ''}
           </div>
         </div>
         <div class="pills-row" style="flex-shrink:0;">
-          <button type="button" class="tasks-date-chip" data-action="triage-today" data-id="${escapeHtml(t.id)}">Сегодня</button>
-          <button type="button" class="tasks-date-chip" data-action="triage-tomorrow" data-id="${escapeHtml(t.id)}">+1д</button>
-          <button type="button" class="tasks-date-chip" data-action="triage-unassign" data-id="${escapeHtml(t.id)}" title="Снять дату">В бэклог</button>
+          <button type="button" class="tasks-date-chip" data-action="triage-today" data-id="${escapeHtml(t.id)}">${escapeHtml(i18n.t('common.today'))}</button>
+          <button type="button" class="tasks-date-chip" data-action="triage-tomorrow" data-id="${escapeHtml(t.id)}">${escapeHtml(i18n.t('common.plus1d'))}</button>
+          <button type="button" class="tasks-date-chip" data-action="triage-unassign" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('hub.triage.backlog_title'))}">${escapeHtml(i18n.t('hub.triage.backlog'))}</button>
         </div>
       </div>`).join('');
   }
@@ -351,7 +351,7 @@ const hubController = (() => {
     bindFocusActions(container);
     preserveScroll(container, () => {
       if (!tasks.length) {
-        container.innerHTML = '<div class="empty-state">План на сегодня свободен — добавьте задачу сверху или загляните в «Задачи» / «Календарь».</div>';
+        container.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('hub.plan.empty'))}</div>`;
         return;
       }
 
@@ -361,30 +361,30 @@ const hubController = (() => {
         const subs = t.subtasks || [];
         const doneSubs = subs.filter((s) => s.checked).length;
         const subsBadge = subs.length > 0
-          ? `<button type="button" class="tag tag-muted" style="border:none;cursor:pointer;" data-action="toggle-subtasks" data-id="${escapeHtml(t.id)}" title="Показать или скрыть подзадачи">✓ ${doneSubs}/${subs.length}</button>`
+          ? `<button type="button" class="tag tag-muted" style="border:none;cursor:pointer;" data-action="toggle-subtasks" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('tasks.row.subtasks_tip'))}">✓ ${doneSubs}/${subs.length}</button>`
           : '';
         const addSubBtn = subs.length === 0
-          ? `<button type="button" class="icon-btn" data-action="toggle-subtasks" data-id="${escapeHtml(t.id)}" title="Добавить подзадачи">≡+</button>`
+          ? `<button type="button" class="icon-btn" data-action="toggle-subtasks" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('tasks.row.add_subtasks_tip'))}">≡+</button>`
           : '';
         const subsHtml = renderSubtasksHtml(t, expandedSubtasks);
 
         return `
           <div>
             <div class="task-row">
-              <button type="button" class="task-check" data-action="complete-task" data-id="${escapeHtml(t.id)}" title="Отметить выполненной">✓</button>
+              <button type="button" class="task-check" data-action="complete-task" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('common.complete'))}">✓</button>
               <div class="task-main">
-                <div class="task-title task-title-clickable" data-action="open-edit" data-id="${escapeHtml(t.id)}" title="Нажмите, чтобы редактировать">${escapeHtml(t.title)}</div>
+                <div class="task-title task-title-clickable" data-action="open-edit" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('hub.cockpit.click_edit'))}">${escapeHtml(t.title)}</div>
                 <div class="task-meta-line">
-                  <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(t.direction)}</span>
+                  <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(i18n.dirLabel(t.direction))}</span>
                   ${timePart}${recPart}${subsBadge}
                 </div>
               </div>
               <div class="task-actions">
                 ${renderTaskFolderBtnHtml(t)}
                 ${addSubBtn}
-                <button type="button" class="icon-btn" data-action="focus-task" data-id="${escapeHtml(t.id)}" title="Взять в «Фокус прямо сейчас»">▶</button>
-                <button type="button" class="icon-btn" data-action="defer-tomorrow" data-id="${escapeHtml(t.id)}" title="Сдвинуть на +1 день">+1д</button>
-                <button type="button" class="icon-btn" data-action="open-edit" data-id="${escapeHtml(t.id)}" title="Редактировать">✎</button>
+                <button type="button" class="icon-btn" data-action="focus-task" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('tasks.row.focus_tip'))}">▶</button>
+                <button type="button" class="icon-btn" data-action="defer-tomorrow" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('tasks.row.defer_tip'))}">${escapeHtml(i18n.t('common.plus1d'))}</button>
+                <button type="button" class="icon-btn" data-action="open-edit" data-id="${escapeHtml(t.id)}" title="${escapeHtml(i18n.t('common.edit'))}">✎</button>
               </div>
             </div>
             ${subsHtml}
@@ -409,7 +409,7 @@ const hubController = (() => {
     });
 
     if (!combined.length) {
-      container.innerHTML = '<div class="empty-state">Первая закрытая задача дня появится здесь — отметь галочку слева.</div>';
+      container.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('hub.done.empty'))}</div>`;
       return;
     }
 
@@ -417,10 +417,10 @@ const hubController = (() => {
       <div class="hub-done-row ${t._optimistic ? 'optimistic' : ''}">
         <span class="hub-done-check">✓</span>
         <div class="hub-done-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
-        <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(t.direction)}</span>
+        <span class="tag" style="color:${t.direction_color}; background:${t.direction_bg};">${escapeHtml(i18n.dirLabel(t.direction))}</span>
         ${t._optimistic
-          ? '<span class="tag tag-muted">только что</span>'
-          : `<button type="button" class="icon-btn" data-action="restore-done" data-raw="${escapeHtml(t.raw_title || t.title)}" title="Вернуть в активные задачи">↩</button>`}
+          ? `<span class="tag tag-muted">${escapeHtml(i18n.t('hub.done.just_now'))}</span>`
+          : `<button type="button" class="icon-btn" data-action="restore-done" data-raw="${escapeHtml(t.raw_title || t.title)}" title="${escapeHtml(i18n.t('hub.done.restore_title'))}">↩</button>`}
       </div>`).join('');
   }
 
@@ -432,20 +432,24 @@ const hubController = (() => {
     setTxt('hubPulse7d', pulse.last_7d_count ?? 0);
     setTxt('hubPulseActiveDays', pulse.active_days_12w ?? 0);
     setTxt('hubPulseBest', pulse.best_day_count ?? 0);
-    setTxt('hubPulse12wTotal', `${pulse.total_12w ?? 0} дел`);
+    setTxt('hubPulse12wTotal', i18n.t('hub.pulse.items_count', { count: pulse.total_12w ?? 0 }));
 
     const wfEl = document.getElementById('hubWeekForecast');
     if (wfEl) {
       delegateActions(wfEl, {
         'open-cal-day': (el) => window.router.navigateTo('calendar', { openDate: el.dataset.iso })
       });
+      const wdNames = i18n.weekdaysShort();
       wfEl.innerHTML = weekForecast.map((d) => {
         const barH = d.count === 0 ? 3 : Math.min(18, 4 + d.count * 3);
+        const dtObj = d.iso ? new Date(`${d.iso}T00:00:00`) : null;
+        const wdLbl = (dtObj && !Number.isNaN(dtObj.getTime())) ? wdNames[dtObj.getDay()] : d.weekday;
+        const dayLbl = `${wdLbl} ${d.day_num}`;
         return `
-          <button type="button" class="hub-wf-day ${d.is_today ? 'today' : ''}" data-heat="${d.heat_level}" data-action="open-cal-day" data-iso="${escapeHtml(d.iso)}" title="${escapeHtml(d.weekday)} ${d.day_num}: задач ${d.count}, вес ${d.weight_sum}">
+          <button type="button" class="hub-wf-day ${d.is_today ? 'today' : ''}" data-heat="${d.heat_level}" data-action="open-cal-day" data-iso="${escapeHtml(d.iso)}" title="${escapeHtml(i18n.t('hub.pulse.day_tip', { day: dayLbl, count: d.count, weight: d.weight_sum }))}">
             <div class="hub-wf-bar-track"><span class="hub-wf-bar" style="height:${barH}px;"></span></div>
             <span class="hub-wf-count">${d.count}</span>
-            <span class="hub-wf-lbl">${escapeHtml(d.weekday)} ${d.day_num}</span>
+            <span class="hub-wf-lbl">${escapeHtml(dayLbl)}</span>
           </button>`;
       }).join('');
     }
@@ -454,7 +458,7 @@ const hubController = (() => {
     if (hmEl) {
       const days = pulse.days || [];
       hmEl.innerHTML = days.map((d) => `
-        <span class="hm-cell lv-${d.level} ${d.is_today ? 'today' : ''} ${d.is_future ? 'future' : ''}" title="${escapeHtml(d.label)}: закрыто ${d.count}"></span>
+        <span class="hm-cell lv-${d.level} ${d.is_today ? 'today' : ''} ${d.is_future ? 'future' : ''}" title="${escapeHtml(d.label)}: ${escapeHtml(i18n.t('hub.pulse.closed', { count: d.count }))}"></span>
       `).join('');
     }
   }
@@ -463,10 +467,10 @@ const hubController = (() => {
     if (!rawTitle) return;
     const res = await pyApi.call('restore_archived_task', rawTitle);
     if (res && res.status === 'ok') {
-      showToast('Задача возвращена в активные', 'success');
+      showToast(i18n.t('hub.done.restored'), 'success');
       await load(true);
     } else {
-      showToast(res?.message || 'Не удалось вернуть задачу', 'error');
+      showToast(res?.message || i18n.t('hub.done.restore_err'), 'error');
     }
   }
 
@@ -487,7 +491,7 @@ const hubController = (() => {
     }
     if (moved > 0) {
       triageExpanded = false;
-      showToast(`Перенесено задач: ${moved}`, 'success');
+      showToast(i18n.t('hub.toast.moved_count', { count: moved }), 'success');
       await load(true);
     }
   }
@@ -502,10 +506,10 @@ const hubController = (() => {
     const res = await pyApi.call('assign_task_time', taskId, targetIso, null);
     if (res && res.status === 'ok') {
       const msg = kind === 'today'
-        ? 'Перенесено на сегодня'
+        ? i18n.t('hub.toast.moved_today')
         : (targetIso === resolveQuickDateIso('tomorrow')
-          ? 'Перенесено на завтра'
-          : `Перенесено на ${targetIso.slice(8, 10)}.${targetIso.slice(5, 7)}`);
+          ? i18n.t('hub.toast.moved_tomorrow')
+          : i18n.t('hub.toast.moved_date', { date: `${targetIso.slice(8, 10)}.${targetIso.slice(5, 7)}` }));
       showToast(msg, 'info');
       await load(true);
     } else {
@@ -513,7 +517,7 @@ const hubController = (() => {
         row.classList.remove('fx-defer-out');
         delete row.dataset.fxAnimating;
       }
-      showToast(res?.message || 'Ошибка переноса', 'error');
+      showToast(res?.message || i18n.t('hub.toast.move_err'), 'error');
     }
   }
 
@@ -524,14 +528,14 @@ const hubController = (() => {
     }
     const res = await pyApi.call('unassign_task_date', taskId);
     if (res && res.status === 'ok') {
-      showToast('Дата снята — задача в общем бэклоге', 'info');
+      showToast(i18n.t('hub.toast.backlog_ok'), 'info');
       await load(true);
     } else {
       if (row) {
         row.classList.remove('fx-defer-out');
         delete row.dataset.fxAnimating;
       }
-      showToast(res?.message || 'Ошибка снятия даты', 'error');
+      showToast(res?.message || i18n.t('hub.toast.backlog_err'), 'error');
     }
   }
 
@@ -551,13 +555,13 @@ const hubController = (() => {
     if (res && res.status === 'ok') {
       titleInput.value = '';
       onQuickTitleInput('');
-      showToast('Добавлено в план на сегодня', 'success');
+      showToast(i18n.t('hub.plan.added'), 'success');
       await load(true);
       if (window.fx) {
         fx.highlightAdded('#hubFocusList', '.task-row', '.task-title', parsed.title);
       }
     } else {
-      showToast(res?.message || 'Ошибка добавления', 'error');
+      showToast(res?.message || i18n.t('common.err_add'), 'error');
     }
   }
 
@@ -621,8 +625,8 @@ const hubController = (() => {
 
     pendingRemovals.set(taskId, { timer, commit, task: t });
     render();
-    showToast('Задача выполнена', 'success', 4000, {
-      label: 'Отменить',
+    showToast(i18n.t('hub.toast.completed'), 'success', 4000, {
+      label: i18n.t('common.undo'),
       onClick: () => {
         const entry = pendingRemovals.get(taskId);
         if (entry) clearTimeout(entry.timer);

@@ -5,6 +5,7 @@ and archived items (completed, dropped) in Personal/Media/media_archive.md.
 """
 import copy
 import datetime
+import json
 import os
 import random
 import re
@@ -12,19 +13,63 @@ import threading
 from typing import Optional
 
 from core.atomic_io import AtomicFileLock, atomic_read_lines, atomic_write_file
-from services.storage import BASE_DIR
+from services import storage as cfg_storage
 
 _MEDIA_CACHE_LOCK = threading.RLock()
 _MEDIA_PARSE_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_last_media_config_mtime = -1.0
 
 
-def invalidate_media_cache():
+def invalidate_media_cache(reset_config: bool = False):
+    global _last_media_config_mtime
     with _MEDIA_CACHE_LOCK:
         _MEDIA_PARSE_CACHE.clear()
+        if reset_config:
+            _last_media_config_mtime = -1.0
 
-MEDIA_DIR = os.path.join(BASE_DIR, "Personal", "Media")
+
+MEDIA_DIR = os.path.join(cfg_storage.BASE_DIR, "Personal", "Media")
 MEDIA_ACTIVE_FILE = os.path.join(MEDIA_DIR, "media.md")
 MEDIA_ARCHIVE_FILE = os.path.join(MEDIA_DIR, "media_archive.md")
+
+
+def resolve_media_paths():
+    global MEDIA_DIR, MEDIA_ACTIVE_FILE, MEDIA_ARCHIVE_FILE, _last_media_config_mtime
+    try:
+        cfg_path = cfg_storage.CONFIG_PATH
+        if not os.path.exists(cfg_path):
+            return
+        cur_mtime = os.path.getmtime(cfg_path)
+        with _MEDIA_CACHE_LOCK:
+            if cur_mtime == _last_media_config_mtime:
+                return
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            base_dir = cfg_storage.BASE_DIR
+            paths = cfg.get("paths", {})
+
+            def _resolve(p, default):
+                if not p:
+                    return default
+                if not os.path.isabs(p):
+                    return os.path.normpath(os.path.join(base_dir, p))
+                return os.path.normpath(p)
+
+            MEDIA_ACTIVE_FILE = _resolve(paths.get("media_md"), os.path.join(base_dir, "Personal", "Media", "media.md"))
+            MEDIA_ARCHIVE_FILE = _resolve(paths.get("media_archive_md"), os.path.join(base_dir, "Personal", "Media", "media_archive.md"))
+            MEDIA_DIR = os.path.dirname(MEDIA_ACTIVE_FILE)
+            _last_media_config_mtime = cur_mtime
+    except Exception:
+        pass
+
+
+def _effective_paths(active_path: Optional[str] = None, archive_path: Optional[str] = None) -> tuple[str, str]:
+    if active_path is None or archive_path is None:
+        resolve_media_paths()
+    return (
+        MEDIA_ACTIVE_FILE if active_path is None else active_path,
+        MEDIA_ARCHIVE_FILE if archive_path is None else archive_path,
+    )
 
 CATEGORIES = [
     {"key": "games", "label": "Игры", "singular": "Игра", "archive_header": "## 🎮 Игры"},
@@ -123,7 +168,8 @@ def _parse_input_rating(raw: object) -> tuple[Optional[float], Optional[str]]:
     return parsed, None
 
 
-def _parse_active_file(active_path: str = MEDIA_ACTIVE_FILE) -> list[dict]:
+def _parse_active_file(active_path: Optional[str] = None) -> list[dict]:
+    active_path, _ = _effective_paths(active_path, "")
     abs_path = os.path.abspath(active_path)
     try:
         cur_mtime = os.path.getmtime(abs_path) if os.path.exists(abs_path) else -1.0
@@ -180,7 +226,8 @@ def _parse_active_file(active_path: str = MEDIA_ACTIVE_FILE) -> list[dict]:
     return items
 
 
-def _parse_archive_file(archive_path: str = MEDIA_ARCHIVE_FILE) -> list[dict]:
+def _parse_archive_file(archive_path: Optional[str] = None) -> list[dict]:
+    _, archive_path = _effective_paths("", archive_path)
     abs_path = os.path.abspath(archive_path)
     try:
         cur_mtime = os.path.getmtime(abs_path) if os.path.exists(abs_path) else -1.0
@@ -261,9 +308,10 @@ def _format_rating(rating) -> str:
 
 def _write_all_items(
     items: list[dict],
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> bool:
+    active_path, archive_path = _effective_paths(active_path, archive_path)
     in_progress = [i for i in items if i["status"] == "in_progress"]
     planned = [i for i in items if i["status"] == "planned"]
     archived = [i for i in items if i["status"] in ("completed", "dropped")]
@@ -322,10 +370,11 @@ def _write_all_items(
 
 
 def load_all_media(
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> list[dict]:
     """Loads all media items cleanly from active + archive Markdown files."""
+    active_path, archive_path = _effective_paths(active_path, archive_path)
     with AtomicFileLock(active_path):
         with AtomicFileLock(archive_path):
             return _parse_active_file(active_path) + _parse_archive_file(archive_path)
@@ -333,10 +382,11 @@ def load_all_media(
 
 def save_all_media(
     items: list[dict],
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> bool:
     """Normalizes and persists all media items cleanly into media.md and media_archive.md."""
+    active_path, archive_path = _effective_paths(active_path, archive_path)
     normalized = []
     for it in items:
         title = str(it.get("title", "")).strip()
@@ -359,10 +409,11 @@ def save_all_media(
 
 def get_media_items(
     category: str = "all",
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ):
     """Returns categorized media dictionary (or list for a single category)."""
+    active_path, archive_path = _effective_paths(active_path, archive_path)
     all_items = load_all_media(active_path, archive_path)
     grouped = {k: [] for k in CATEGORY_KEYS}
     for it in all_items:
@@ -374,8 +425,9 @@ def get_media_items(
     return grouped
 
 
-def get_active_media_summary(active_path: str = MEDIA_ACTIVE_FILE) -> tuple[list[dict], int]:
+def get_active_media_summary(active_path: Optional[str] = None) -> tuple[list[dict], int]:
     """Returns (in_progress_list, planned_count) reading only media.md."""
+    active_path, _ = _effective_paths(active_path, "")
     all_items = _parse_active_file(active_path)
     in_progress = []
     planned_count = 0
@@ -390,8 +442,8 @@ def get_active_media_summary(active_path: str = MEDIA_ACTIVE_FILE) -> tuple[list
 
 
 def get_in_progress_media(
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> list[dict]:
     """Returns flat list of media items currently in progress (for Today Hub)."""
     in_progress, _ = get_active_media_summary(active_path)
@@ -401,10 +453,11 @@ def get_in_progress_media(
 def add_media_item(
     category: str,
     item: dict,
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> dict:
     try:
+        active_path, archive_path = _effective_paths(active_path, archive_path)
         cat = normalize_category(category)
         title = str(item.get("title", "")).strip()
         if not title:
@@ -441,10 +494,11 @@ def update_media_item(
     category: str,
     original_title: str,
     updated_item: dict,
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> dict:
     try:
+        active_path, archive_path = _effective_paths(active_path, archive_path)
         old_cat = normalize_category(category)
         target_title = str(original_title or "").strip().lower()
         items = load_all_media(active_path, archive_path)
@@ -498,8 +552,8 @@ def update_media_progress(
     category: str,
     title: str,
     note: str,
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> dict:
     """Quickly updates progress/note for an active media item."""
     return update_media_item(
@@ -514,10 +568,11 @@ def update_media_progress(
 def delete_media_item(
     category: str,
     title: str,
-    active_path: str = MEDIA_ACTIVE_FILE,
-    archive_path: str = MEDIA_ARCHIVE_FILE,
+    active_path: Optional[str] = None,
+    archive_path: Optional[str] = None,
 ) -> dict:
     try:
+        active_path, archive_path = _effective_paths(active_path, archive_path)
         cat = normalize_category(category)
         target_title = str(title or "").strip().lower()
         items = load_all_media(active_path, archive_path)
@@ -536,9 +591,10 @@ def delete_media_item(
 
 def pick_random_planned(
     category: str = "all",
-    active_path: str = MEDIA_ACTIVE_FILE,
+    active_path: Optional[str] = None,
 ) -> dict:
     """Returns a random planned item (filtered by category if specified)."""
+    active_path, _ = _effective_paths(active_path, "")
     active = _parse_active_file(active_path)
     pool = [it for it in active if it["status"] == "planned"]
     if category and category != "all":

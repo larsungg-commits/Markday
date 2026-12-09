@@ -80,10 +80,44 @@ exe = EXE(
     version=os.path.join(SPECPATH, "version_info.txt"),
 )
 
+mcp_a = Analysis(
+    [os.path.join(ROOT, "mcp_server.py")],
+    pathex=[ROOT],
+    binaries=[],
+    datas=[],
+    hiddenimports=[],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=["webview", "pythonnet", "clr_loader", "pystray", "PIL", "tkinter", "matplotlib", "numpy", "pandas", "scipy"],
+    noarchive=False,
+)
+
+mcp_pyz = PYZ(mcp_a.pure)
+
+mcp_exe = EXE(
+    mcp_pyz,
+    mcp_a.scripts,
+    [],
+    exclude_binaries=True,
+    name="MarkdayMCP",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+    disable_windowed_traceback=False,
+    icon=os.path.join(ROOT, "assets", "app_icon.ico"),
+    version=os.path.join(SPECPATH, "version_info.txt"),
+)
+
 coll = COLLECT(
     exe,
     a.binaries,
     a.datas,
+    mcp_exe,
+    mcp_a.binaries,
+    mcp_a.datas,
     strip=False,
     upx=False,
     name="Markday",

@@ -225,7 +225,7 @@ function computeAutoUiScale() {
 window.computeAutoUiScale = computeAutoUiScale;
 
 function renderDirectionTabsHtml(items, activeDir) {
-  const tabs = [{ id: 'All', label: 'Все', color: '#6366F1' }, ...DIRECTIONS.map((d) => ({ id: d.id, label: d.id, color: d.color }))];
+  const tabs = [{ id: 'All', label: i18n.t('common.all'), color: '#6366F1' }, ...DIRECTIONS.map((d) => ({ id: d.id, label: i18n.dirLabel(d.id), color: d.color }))];
   const src = Array.isArray(items) ? items : [];
   return tabs.map((t) => {
     const cnt = t.id === 'All' ? src.length : src.filter((it) => it.direction === t.id).length;
@@ -253,7 +253,7 @@ function renderSubtasksHtml(t, expandedSet) {
         </div>
       `).join('')}
       <div style="display:flex; gap:6px; margin-top:4px;">
-        <input type="text" class="input" style="height:28px; flex:1;" placeholder="Добавить шаг..." data-enter-action="add-subtask" data-id="${escapeHtml(t.id)}">
+        <input type="text" class="input" style="height:28px; flex:1;" placeholder="${escapeHtml(i18n.t('subtask.placeholder'))}" data-enter-action="add-subtask" data-id="${escapeHtml(t.id)}">
       </div>
     </div>`;
 }
@@ -266,7 +266,7 @@ window.openTaskFolder = openTaskFolder;
 
 function renderTaskFolderBtnHtml(t) {
   if (!t || !t.local_path) return '';
-  return `<button type="button" class="icon-btn" data-action="open-folder" data-folder-path="${escapeHtml(t.local_path)}" title="Открыть: ${escapeHtml(t.local_path)}">📁</button>`;
+  return `<button type="button" class="icon-btn" data-action="open-folder" data-folder-path="${escapeHtml(t.local_path)}" title="${escapeHtml(i18n.t('task.open_folder', { path: t.local_path }))}">📁</button>`;
 }
 window.renderTaskFolderBtnHtml = renderTaskFolderBtnHtml;
 
@@ -292,52 +292,58 @@ function parseSmartTaskInput(rawText) {
   // 1. Weight marker: !1..3
   stripOnce(/(?:^|\s)!([1-3])(?=$|\s|[.,!?;:])/, (lvl) => {
     priority = parseInt(lvl, 10);
-    matched.push({ kind: 'prio', label: `★ Вес ${priority}` });
+    matched.push({ kind: 'prio', label: i18n.t('smart.weight', { n: priority }) });
     return true;
   });
 
-  // 2. Sphere hashtag: #работа, #учёба, etc.
+  // 2. Sphere hashtag: RU & EN hashtags
   const sphereMap = {
     работа: 'Работа', учёба: 'Учёба', учеба: 'Учёба',
-    здоровье: 'Здоровье', быт: 'Быт', саморазвитие: 'Саморазвитие', прочее: 'Прочее'
+    здоровье: 'Здоровье', быт: 'Быт', саморазвитие: 'Саморазвитие', прочее: 'Прочее',
+    work: 'Работа', study: 'Учёба', health: 'Здоровье',
+    home: 'Быт', life: 'Быт', growth: 'Саморазвитие', other: 'Прочее'
   };
-  stripOnce(/(?:^|\s)#(работа|уч[её]ба|здоровье|быт|саморазвитие|прочее)(?=$|\s|[.,!?;:])/i, (word) => {
+  stripOnce(/(?:^|\s)#(работа|уч[её]ба|здоровье|быт|саморазвитие|прочее|work|study|health|home|life|growth|other)(?=$|\s|[.,!?;:])/i, (word) => {
     const mapped = sphereMap[word.toLowerCase()];
     if (!mapped) return false;
     direction = mapped;
-    matched.push({ kind: 'dir', label: `#${mapped}` });
+    matched.push({ kind: 'dir', label: `#${i18n.dirLabel(mapped)}` });
     return true;
   });
 
-  // 3. Time: 18:00 or в 18:00 (excludes ranges like 18:00-19:00)
-  stripOnce(/(?:^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=$|\s|[.,!?;:])/i, (hh, mm) => {
+  // 3. Time: 18:00, в 18:00, or at 18:00 (excludes ranges like 18:00-19:00)
+  stripOnce(/(?:^|\s)(?:(?:в|at)\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=$|\s|[.,!?;:])/i, (hh, mm) => {
     time = `${hh.padStart(2, '0')}:${mm}`;
     matched.push({ kind: 'time', label: `⏰ ${time}` });
     return true;
   });
 
-  // 4a. Relative date keywords
+  // 4a. Relative date keywords (RU & EN)
   const now = new Date();
   const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  stripOnce(/(?:^|\s)(сегодня|завтра|послезавтра)(?=$|\s|[.,!?;:])/i, (kw) => {
-    const low = kw.toLowerCase();
+  stripOnce(/(?:^|\s)(сегодня|завтра|послезавтра|today|tomorrow|day\s+after\s+tomorrow)(?=$|\s|[.,!?;:])/i, (kw) => {
+    const low = kw.toLowerCase().replace(/\s+/g, ' ');
     const dt = new Date(todayMid);
-    const offset = low === 'завтра' ? 1 : (low === 'послезавтра' ? 2 : 0);
+    const offset = (low === 'завтра' || low === 'tomorrow')
+      ? 1
+      : ((low === 'послезавтра' || low === 'day after tomorrow') ? 2 : 0);
     dt.setDate(dt.getDate() + offset);
     due = formatLocalIso(dt);
-    const labelMap = { 0: 'Сегодня', 1: 'Завтра', 2: 'Послезавтра' };
+    const labelMap = { 0: i18n.t('common.today'), 1: i18n.t('common.tomorrow'), 2: i18n.t('common.day_after') };
     matched.push({ kind: 'due', label: `📅 ${labelMap[offset]}` });
     return true;
   });
 
-  // 4b. Explicit weekdays (full names standalone, short 2-letter only after в/на/!)
+  // 4b. Explicit weekdays (RU & EN)
   if (!due) {
     const wdMap = {
       понедельник: 1, пн: 1, вторник: 2, вт: 2, среда: 3, среду: 3, ср: 3,
       четверг: 4, чт: 4, пятница: 5, пятницу: 5, пт: 5,
-      суббота: 6, субботу: 6, сб: 6, воскресенье: 0, вс: 0
+      суббота: 6, субботу: 6, сб: 6, воскресенье: 0, вс: 0,
+      monday: 1, mon: 1, tuesday: 2, tue: 2, wednesday: 3, wed: 3,
+      thursday: 4, thu: 4, friday: 5, fri: 5, saturday: 6, sat: 6, sunday: 0, sun: 0
     };
-    const wdNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+    const wdNames = i18n.weekdaysShort();
     const handleWd = (w) => {
       const targetDow = wdMap[w.toLowerCase()];
       if (targetDow === undefined) return false;
@@ -350,19 +356,32 @@ function parseSmartTaskInput(rawText) {
       matched.push({ kind: 'due', label: `📅 ${wdNames[targetDow]} (${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')})` });
       return true;
     };
-    stripOnce(/(?:^|\s)(?:(?:в|на)\s+)?(понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)(?=$|\s|[.,!?;:])/i, handleWd);
+    stripOnce(/(?:^|\s)(?:(?:в|на|on|next)\s+)?(понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?=$|\s|[.,!?;:])/i, handleWd);
     if (!due) {
-      stripOnce(/(?:^|\s)(?:(?:в|на)\s+|!)(пн|вт|ср|чт|пт|сб|вс)(?=$|\s|[.,!?;:])/i, handleWd);
+      stripOnce(/(?:^|\s)(?:(?:в|на|on|next)\s+|!)(пн|вт|ср|чт|пт|сб|вс|mon|tue|wed|thu|fri|sat|sun)(?=$|\s|[.,!?;:])/i, handleWd);
     }
   }
 
-  // 4c. Explicit date DD.MM or DD.MM.YYYY
+  // 4c. Explicit date YYYY-MM-DD, DD.MM, or DD.MM.YYYY
   if (!due) {
-    stripOnce(/(?:^|\s)(?:(?:до|на)\s+)?(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?=$|\s|[.,!?;:])/i, (ddStr, mmStr, yyyyStr) => {
+    stripOnce(/(?:^|\s)(?:(?:до|на|by|on)\s+)?(\d{4})-(\d{1,2})-(\d{1,2})(?=$|\s|[.,!?;:])/i, (yStr, mStr, dStr) => {
+      const y = parseInt(yStr, 10);
+      const m = parseInt(mStr, 10);
+      const d = parseInt(dStr, 10);
+      if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(y, m - 1, d);
+      if (dt.getMonth() !== m - 1 || dt.getDate() !== d) return false;
+      due = formatLocalIso(dt);
+      matched.push({ kind: 'due', label: `📅 ${due}` });
+      return true;
+    });
+  }
+  if (!due) {
+    stripOnce(/(?:^|\s)(?:(?:до|на|by|on)\s+)?(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?=$|\s|[.,!?;:])/i, (ddStr, mmStr, yyyyStr) => {
       const d = parseInt(ddStr, 10);
       const m = parseInt(mmStr, 10);
       if (m < 1 || m > 12 || d < 1 || d > 31) return false;
-      let y = yyyyStr ? parseInt(yyyyStr, 10) : todayMid.getFullYear();
+      const y = yyyyStr ? parseInt(yyyyStr, 10) : todayMid.getFullYear();
       let dt = new Date(y, m - 1, d);
       if (dt.getMonth() !== m - 1 || dt.getDate() !== d) return false;
       if (!yyyyStr && dt < todayMid) {
@@ -389,7 +408,7 @@ window.parseSmartTaskInput = parseSmartTaskInput;
 function renderSmartPreviewHtml(rawText) {
   const res = parseSmartTaskInput(rawText);
   if (!res.matched.length) return '';
-  return `<span class="smart-preview-hint">Распознано:</span>` +
+  return `<span class="smart-preview-hint">${escapeHtml(i18n.t('smart.recognized'))}</span>` +
     res.matched.map((m) => `<span class="smart-token-chip">${escapeHtml(m.label)}</span>`).join('');
 }
 window.renderSmartPreviewHtml = renderSmartPreviewHtml;
@@ -430,6 +449,9 @@ const pyApi = {
     update_media_progress: ['get_media_items', 'get_in_progress_media', 'get_hub_data'],
     delete_media_item: ['get_media_items', 'get_in_progress_media', 'get_hub_data'],
     save_settings: ['get_settings', 'get_hub_data'],
+    choose_data_folder: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media'],
+    set_data_dir: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media'],
+    reset_data_dir: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media'],
     trigger_todoist_sync: ['get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks'],
     clear_tasks_cache: ['get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks']
   },

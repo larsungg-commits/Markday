@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+import zipfile
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BASE_DIR not in sys.path:
@@ -19,8 +20,9 @@ class TestOnboardingAndFrozenPaths(unittest.TestCase):
     def test_seed_creates_valid_non_overwriting_examples(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             fixed_day = date(2026, 12, 8)
-            res = ensure_onboarding_seed(tmpdir, today=fixed_day)
+            res = ensure_onboarding_seed(tmpdir, today=fixed_day, lang="ru")
             self.assertEqual(len(res["created"]), 6)
+            self.assertEqual(res["language"], "ru")
 
             tasks_md = os.path.join(tmpdir, "Personal", "Tasks", "tasks.md")
             archive_md = os.path.join(tmpdir, "Personal", "Tasks", "archive.md")
@@ -60,7 +62,7 @@ class TestOnboardingAndFrozenPaths(unittest.TestCase):
                 media_store.MEDIA_DIR = os.path.join(tmpdir, "Personal", "Media")
                 media_store.MEDIA_ACTIVE_FILE = media_md
                 media_store.MEDIA_ARCHIVE_FILE = media_arch_md
-                media_store.invalidate_media_cache()
+                media_store.invalidate_media_cache(reset_config=True)
 
                 secs = tasks_crud.get_tasks("All", "")
                 all_tasks = [t for s in secs for t in s.get("tasks", [])]
@@ -92,4 +94,165 @@ class TestOnboardingAndFrozenPaths(unittest.TestCase):
                 media_store.MEDIA_DIR = orig_media_dir
                 media_store.MEDIA_ACTIVE_FILE = orig_media_active
                 media_store.MEDIA_ARCHIVE_FILE = orig_media_arch
-                media_store.invalidate_media_cache()
+                media_store.invalidate_media_cache(reset_config=True)
+
+    def test_seed_english_onboarding_parses_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fixed_day = date(2026, 12, 8)
+            res = ensure_onboarding_seed(tmpdir, today=fixed_day, lang="en")
+            self.assertEqual(len(res["created"]), 6)
+            self.assertEqual(res["language"], "en")
+
+            tasks_md = os.path.join(tmpdir, "Personal", "Tasks", "tasks.md")
+            archive_md = os.path.join(tmpdir, "Personal", "Tasks", "archive.md")
+            media_md = os.path.join(tmpdir, "Personal", "Media", "media.md")
+            media_arch_md = os.path.join(tmpdir, "Personal", "Media", "media_archive.md")
+            guide_md = os.path.join(tmpdir, "Personal", "START_HERE.md")
+            cfg_json = os.path.join(tmpdir, "data", "config.json")
+
+            with open(guide_md, "r", encoding="utf-8") as gf:
+                self.assertIn("Welcome to Markday", gf.read())
+            with open(cfg_json, "r", encoding="utf-8") as cf:
+                self.assertIn('"language": "en"', cf.read())
+
+            orig_cfg_base = cfg_storage.BASE_DIR
+            orig_cfg_path = cfg_storage.CONFIG_PATH
+            orig_tasks_file = tasks_storage.TASKS_FILE
+            orig_arch_file = tasks_storage.ARCHIVE_FILE
+            orig_json_file = tasks_storage.TASKS_JSON_FILE
+            orig_resolve = tasks_storage.resolve_paths
+            orig_media_dir = media_store.MEDIA_DIR
+            orig_media_active = media_store.MEDIA_ACTIVE_FILE
+            orig_media_arch = media_store.MEDIA_ARCHIVE_FILE
+            try:
+                cfg_storage.BASE_DIR = tmpdir
+                cfg_storage.CONFIG_PATH = cfg_json
+                tasks_storage.resolve_paths = lambda: None
+                tasks_storage.TASKS_FILE = tasks_md
+                tasks_storage.ARCHIVE_FILE = archive_md
+                tasks_storage.TASKS_JSON_FILE = os.path.join(tmpdir, "Personal", "Tasks", "tasks.json")
+                tasks_storage.invalidate_tasks_file_cache()
+                media_store.MEDIA_DIR = os.path.join(tmpdir, "Personal", "Media")
+                media_store.MEDIA_ACTIVE_FILE = media_md
+                media_store.MEDIA_ARCHIVE_FILE = media_arch_md
+                media_store.invalidate_media_cache(reset_config=True)
+
+                secs = tasks_crud.get_tasks("All", "")
+                all_tasks = [t for s in secs for t in s.get("tasks", [])]
+                self.assertGreaterEqual(len(all_tasks), 12)
+                self.assertTrue(any(t["is_overdue"] for t in all_tasks))
+                self.assertTrue(any(t["is_today"] for t in all_tasks))
+                self.assertTrue(any(t["is_recurring"] for t in all_tasks))
+                self.assertTrue(any(not t["due_iso"] for t in all_tasks))
+                self.assertTrue(any(t["direction"] == "Работа" for t in all_tasks))
+
+                arch = tasks_archive.get_archived_tasks()
+                self.assertEqual(len(arch["tasks"]), 5)
+                self.assertTrue(all(t["fact_date"] for t in arch["tasks"]))
+
+                active_media = media_store._parse_active_file(media_md)
+                self.assertTrue(any(m["status"] == "in_progress" and "Atomic Habits" in m["title"] and "28%" in m["note"] for m in active_media))
+                arch_media = media_store._parse_archive_file(media_arch_md)
+                self.assertEqual(len(arch_media), 3)
+
+                from core.bridges.search_bridge import SearchBridge
+                search_res = SearchBridge().global_search("Inception")
+                self.assertGreaterEqual(search_res["total"], 1)
+            finally:
+                cfg_storage.BASE_DIR = orig_cfg_base
+                cfg_storage.CONFIG_PATH = orig_cfg_path
+                tasks_storage.resolve_paths = orig_resolve
+                tasks_storage.TASKS_FILE = orig_tasks_file
+                tasks_storage.ARCHIVE_FILE = orig_arch_file
+                tasks_storage.TASKS_JSON_FILE = orig_json_file
+                tasks_storage.invalidate_tasks_file_cache()
+                media_store.MEDIA_DIR = orig_media_dir
+                media_store.MEDIA_ACTIVE_FILE = orig_media_active
+                media_store.MEDIA_ARCHIVE_FILE = orig_media_arch
+                media_store.invalidate_media_cache(reset_config=True)
+
+    def test_custom_data_dir_migration_link_reset_and_zip_backup(self):
+        from services import settings_service
+
+        with tempfile.TemporaryDirectory() as tmpdir, tempfile.TemporaryDirectory() as cloud_dir:
+            fixed_day = date(2026, 12, 8)
+            ensure_onboarding_seed(tmpdir, today=fixed_day, lang="en")
+            cfg_json = os.path.join(tmpdir, "data", "config.json")
+            local_tasks_md = os.path.join(tmpdir, "Personal", "Tasks", "tasks.md")
+
+            orig_cfg_base = cfg_storage.BASE_DIR
+            orig_cfg_path = cfg_storage.CONFIG_PATH
+            orig_tasks_file = tasks_storage.TASKS_FILE
+            orig_arch_file = tasks_storage.ARCHIVE_FILE
+            orig_json_file = tasks_storage.TASKS_JSON_FILE
+            orig_media_dir = media_store.MEDIA_DIR
+            orig_media_active = media_store.MEDIA_ACTIVE_FILE
+            orig_media_arch = media_store.MEDIA_ARCHIVE_FILE
+            try:
+                cfg_storage.BASE_DIR = tmpdir
+                cfg_storage.CONFIG_PATH = cfg_json
+                tasks_storage.invalidate_tasks_file_cache(reset_config=True)
+                media_store.invalidate_media_cache(reset_config=True)
+
+                # 1. Switch to empty cloud/Obsidian folder -> copy migration
+                sw = settings_service.set_data_dir(cloud_dir)
+                self.assertEqual(sw["status"], "ok")
+                self.assertEqual(sw["mode"], "copied")
+                self.assertTrue(sw["is_custom"])
+                self.assertGreaterEqual(sw["copied_files"], 5)
+
+                cloud_tasks_md = os.path.join(cloud_dir, "Tasks", "tasks.md")
+                cloud_media_md = os.path.join(cloud_dir, "Media", "media.md")
+                self.assertTrue(os.path.isfile(cloud_tasks_md))
+                self.assertTrue(os.path.isfile(cloud_media_md))
+
+                # 2. Mutating tasks writes to cloud_dir, isolating original Personal/
+                add_res = tasks_crud.add_task("Cloud Sync Exclusive Task", "Работа", "2026-12-10", "1", "once")
+                self.assertEqual(add_res["status"], "ok")
+                with open(cloud_tasks_md, "r", encoding="utf-8") as cf:
+                    self.assertIn("Cloud Sync Exclusive Task", cf.read())
+                with open(local_tasks_md, "r", encoding="utf-8") as lf:
+                    self.assertNotIn("Cloud Sync Exclusive Task", lf.read())
+
+                # 3. Export .zip backup excluding lock/temp artifacts
+                with open(os.path.join(cloud_dir, "Tasks", "tasks.md.oslock"), "w", encoding="utf-8") as lockf:
+                    lockf.write("locked")
+                with open(os.path.join(cloud_dir, "scratch.tmp"), "w", encoding="utf-8") as tmpf:
+                    tmpf.write("tmp")
+
+                backup_zip = os.path.join(tmpdir, "backups", "markday_test_backup.zip")
+                bres = settings_service.create_data_backup(backup_zip)
+                self.assertEqual(bres["status"], "ok")
+                self.assertTrue(os.path.isfile(backup_zip))
+                self.assertGreaterEqual(bres["files_count"], 5)
+                with zipfile.ZipFile(backup_zip, "r") as zf:
+                    names = zf.namelist()
+                self.assertIn("Tasks/tasks.md", names)
+                self.assertIn("Media/media.md", names)
+                self.assertFalse(any(n.endswith((".oslock", ".tmp")) for n in names))
+
+                # 4. Reset restores local Personal/ folder cleanly
+                rres = settings_service.reset_data_dir()
+                self.assertEqual(rres["status"], "ok")
+                self.assertFalse(rres["is_custom"])
+                local_all = [t["title"] for s in tasks_crud.get_tasks("All", "") for t in s.get("tasks", [])]
+                self.assertNotIn("Cloud Sync Exclusive Task", local_all)
+
+                # 5. Re-linking existing cloud_dir links without overwriting
+                link_res = settings_service.set_data_dir(cloud_dir)
+                self.assertEqual(link_res["status"], "ok")
+                self.assertEqual(link_res["mode"], "linked")
+                self.assertEqual(link_res["copied_files"], 0)
+                cloud_all = [t["title"] for s in tasks_crud.get_tasks("All", "") for t in s.get("tasks", [])]
+                self.assertIn("Cloud Sync Exclusive Task", cloud_all)
+            finally:
+                cfg_storage.BASE_DIR = orig_cfg_base
+                cfg_storage.CONFIG_PATH = orig_cfg_path
+                tasks_storage.TASKS_FILE = orig_tasks_file
+                tasks_storage.ARCHIVE_FILE = orig_arch_file
+                tasks_storage.TASKS_JSON_FILE = orig_json_file
+                tasks_storage.invalidate_tasks_file_cache(reset_config=True)
+                media_store.MEDIA_DIR = orig_media_dir
+                media_store.MEDIA_ACTIVE_FILE = orig_media_active
+                media_store.MEDIA_ARCHIVE_FILE = orig_media_arch
+                media_store.invalidate_media_cache(reset_config=True)

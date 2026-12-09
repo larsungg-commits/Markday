@@ -18,8 +18,6 @@ const tasksController = (() => {
   let expandedSubtasks = new Set();
   let hotkeysBound = false;
   const pendingRemovals = new Map(); // id -> { timer, commit }
-  const MONTHS_GEN_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  const WEEKDAYS_SHORT_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
   function bindHotkeys() {
     if (hotkeysBound) return;
@@ -47,7 +45,7 @@ const tasksController = (() => {
     el.innerHTML = DIRECTIONS.map((d) => `
       <button type="button" class="sphere-chip ${quickDirection === d.id ? 'active' : ''}" style="--sphere-color:${d.color};" data-action="set-quick-dir" data-dir="${escapeHtml(d.id)}">
         <span class="pill-dot" style="background:${d.color};"></span>
-        <span>${escapeHtml(d.id)}</span>
+        <span>${escapeHtml(i18n.dirLabel(d.id))}</span>
       </button>`).join('');
   }
 
@@ -65,7 +63,7 @@ const tasksController = (() => {
 
   function updateHeaderCount() {
     const countEl = document.getElementById('tasksCountLabel');
-    if (countEl) countEl.textContent = `${getActiveSource().length} активных`;
+    if (countEl) countEl.textContent = i18n.t('tasks.count', { count: getActiveSource().length });
   }
 
   function renderDirectionTabs() {
@@ -91,12 +89,12 @@ const tasksController = (() => {
     const btnOnTime = document.getElementById('tasksArchSubOnTimeBtn');
     const btnLate = document.getElementById('tasksArchSubLateBtn');
 
-    if (btnAll) btnAll.textContent = `Все (${total})`;
+    if (btnAll) btnAll.textContent = i18n.t('tasks.arch.all', { count: total });
     if (btnOnTime) {
-      btnOnTime.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.8" style="width:11px; height:11px;"><polyline points="20 6 9 17 4 12"/></svg><span>В срок (${onTimePct}%)</span>`;
+      btnOnTime.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.8" style="width:11px; height:11px;"><polyline points="20 6 9 17 4 12"/></svg><span>${escapeHtml(i18n.t('tasks.arch.on_time', { pct: onTimePct }))}</span>`;
     }
     if (btnLate) {
-      btnLate.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.4" style="width:11px; height:11px;"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>С опозданием (${lateCount})</span>`;
+      btnLate.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.4" style="width:11px; height:11px;"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>${escapeHtml(i18n.t('tasks.arch.late', { count: lateCount }))}</span>`;
     }
   }
 
@@ -117,9 +115,7 @@ const tasksController = (() => {
 
     const searchEl = document.getElementById('tasksSearchInput');
     if (searchEl) {
-      searchEl.placeholder = isCompleted
-        ? 'Поиск в архиве... ( / или Ctrl+F )'
-        : 'Поиск по задачам... ( / или Ctrl+F )';
+      searchEl.placeholder = i18n.t(isCompleted ? 'tasks.search_archive' : 'tasks.search_active');
     }
 
     document.getElementById('tasksViewTimeBtn')?.classList.toggle('active', viewMode === 'timeline');
@@ -206,8 +202,8 @@ const tasksController = (() => {
     const monthSel = document.getElementById('tasksArchiveMonthSelect');
     if (monthSel) {
       const prev = archMonthFilter;
-      monthSel.innerHTML = '<option value="All">Все месяцы</option>' +
-        archMonths.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      monthSel.innerHTML = `<option value="All">${escapeHtml(i18n.t('tasks.arch.months_all'))}</option>` +
+        archMonths.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(i18n.formatMonthHeader(m))}</option>`).join('');
       monthSel.value = archMonths.includes(prev) ? prev : 'All';
     }
 
@@ -325,10 +321,13 @@ const tasksController = (() => {
     const d = parseInt(m[3], 10);
     const dt = new Date(y, mon - 1, d);
     const todayYear = new Date().getFullYear();
-    const dateText = `${d} ${MONTHS_GEN_RU[mon - 1]}${y !== todayYear ? ' ' + y : ''}`;
-    const wd = WEEKDAYS_SHORT_RU[dt.getDay()];
-    if (iso === todayIso) return { title: 'Сегодня', subtitle: `${dateText} · ${wd}` };
-    if (iso === tomorrowIso) return { title: 'Завтра', subtitle: `${dateText} · ${wd}` };
+    const monLbl = i18n.monthsGen()[mon - 1];
+    const dateText = i18n.getLang() === 'en'
+      ? `${monLbl} ${d}${y !== todayYear ? ', ' + y : ''}`
+      : `${d} ${monLbl}${y !== todayYear ? ' ' + y : ''}`;
+    const wd = i18n.weekdaysShort()[dt.getDay()];
+    if (iso === todayIso) return { title: i18n.t('common.today'), subtitle: `${dateText} · ${wd}` };
+    if (iso === tomorrowIso) return { title: i18n.t('common.tomorrow'), subtitle: `${dateText} · ${wd}` };
     return { title: dateText, subtitle: wd };
   }
 
@@ -346,7 +345,7 @@ const tasksController = (() => {
       const pa = a.priority || 1;
       const pb = b.priority || 1;
       if (pa !== pb) return pb - pa;
-      return (a.title || '').localeCompare(b.title || '', 'ru');
+      return (a.title || '').localeCompare(b.title || '', i18n.getLang());
     });
   }
 
@@ -358,8 +357,8 @@ const tasksController = (() => {
     const overdue = list.filter((t) => t.is_overdue);
     if (overdue.length) {
       groups.push({
-        title: 'Просрочено',
-        subtitle: 'Требует внимания',
+        title: i18n.t('tasks.group.overdue'),
+        subtitle: i18n.t('tasks.group.overdue_sub'),
         color: 'var(--color-danger)',
         items: sortDayTasks(overdue, true)
       });
@@ -373,7 +372,7 @@ const tasksController = (() => {
         subtitle: meta.subtitle,
         color: 'var(--color-warning)',
         dropIso: todayIso,
-        emptyText: 'Свободно — перетащите задачу на сегодня',
+        emptyText: i18n.t('tasks.group.today_empty'),
         items: sortDayTasks(todayItems)
       });
     }
@@ -386,7 +385,7 @@ const tasksController = (() => {
         subtitle: meta.subtitle,
         color: 'var(--accent)',
         dropIso: tomorrowIso,
-        emptyText: 'Свободно — перетащите задачу на завтра',
+        emptyText: i18n.t('tasks.group.tomorrow_empty'),
         items: sortDayTasks(tomorrowItems)
       });
     }
@@ -415,11 +414,11 @@ const tasksController = (() => {
     const undated = list.filter((t) => !t.due_iso);
     if (undated.length || includeEmptyCore) {
       groups.push({
-        title: 'Без срока',
-        subtitle: 'Идеи и бэклог',
+        title: i18n.t('tasks.group.nodate'),
+        subtitle: i18n.t('tasks.group.nodate_sub'),
         color: '#64748B',
         dropAction: 'unassign',
-        emptyText: 'Перетащите сюда, чтобы снять дату',
+        emptyText: i18n.t('tasks.group.nodate_empty'),
         items: sortDayTasks(undated)
       });
     }
@@ -432,11 +431,12 @@ const tasksController = (() => {
     if (!bar) return;
     const now = new Date();
     const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const wdShort = i18n.weekdaysShort();
     const pills = [];
     for (let offset = 0; offset < 7; offset++) {
       const dt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
       const iso = formatLocalIso(dt);
-      const label = offset === 0 ? 'Сегодня' : (offset === 1 ? 'Завтра' : WEEKDAYS_SHORT_RU[dt.getDay()]);
+      const label = offset === 0 ? i18n.t('common.today') : (offset === 1 ? i18n.t('common.tomorrow') : wdShort[dt.getDay()]);
       const ddMm = `${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')}`;
       const isCur = currentDueIso === iso ? ' is-current' : '';
       pills.push(`
@@ -448,8 +448,8 @@ const tasksController = (() => {
     const noDateCur = !currentDueIso ? ' is-current' : '';
     pills.push(`
       <div class="quick-drop-pill${noDateCur}" data-drop-action="unassign">
-        <span class="quick-drop-label">Без срока</span>
-        <span class="quick-drop-date">снять</span>
+        <span class="quick-drop-label">${escapeHtml(i18n.t('tasks.group.nodate'))}</span>
+        <span class="quick-drop-date">${escapeHtml(i18n.t('tasks.dropbar.clear'))}</span>
       </div>`);
     bar.innerHTML = pills.join('');
     bar.classList.add('visible');
@@ -474,7 +474,7 @@ const tasksController = (() => {
       if (!t.due_iso) return;
       const res = await pyApi.call('unassign_task_date', taskId);
       if (res && res.status === 'ok') {
-        showToast('Дата снята — задача в «Без срока»', 'info');
+        showToast(i18n.t('tasks.toast.unassigned'), 'info');
         await load(true);
         if (window.fx) {
           const landed = document.querySelector('#tasksListContainer [data-drop-action="unassign"]');
@@ -484,7 +484,7 @@ const tasksController = (() => {
           }
         }
       } else {
-        showToast(res?.message || 'Не удалось снять дату', 'error');
+        showToast(res?.message || i18n.t('tasks.toast.unassign_err'), 'error');
       }
       return;
     }
@@ -495,10 +495,10 @@ const tasksController = (() => {
       const todayIso = resolveQuickDateIso('today');
       const tomorrowIso = resolveQuickDateIso('tomorrow');
       const msg = dropIso === todayIso
-        ? 'Перенесено на сегодня'
+        ? i18n.t('hub.toast.moved_today')
         : (dropIso === tomorrowIso
-          ? 'Перенесено на завтра'
-          : `Перенесено на ${dropIso.slice(8, 10)}.${dropIso.slice(5, 7)}`);
+          ? i18n.t('hub.toast.moved_tomorrow')
+          : i18n.t('hub.toast.moved_date', { date: `${dropIso.slice(8, 10)}.${dropIso.slice(5, 7)}` }));
       showToast(msg, 'success');
       await load(true);
       if (window.fx) {
@@ -509,7 +509,7 @@ const tasksController = (() => {
         }
       }
     } else {
-      showToast(res?.message || 'Не удалось перенести задачу', 'error');
+      showToast(res?.message || i18n.t('tasks.toast.drop_err'), 'error');
     }
   }
 
@@ -533,7 +533,7 @@ const tasksController = (() => {
     preserveScroll(container, () => {
       const list = getFilteredTasks();
       if (!list.length) {
-        container.innerHTML = '<div class="empty-state">Задач по выбранным фильтрам нет.</div>';
+        container.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('tasks.empty_active'))}</div>`;
         return;
       }
 
@@ -543,7 +543,7 @@ const tasksController = (() => {
         draggable = false;
         DIRECTIONS.forEach((d) => {
           const items = list.filter((t) => t.direction === d.id);
-          if (items.length) groups.push({ title: d.id, color: d.color, items });
+          if (items.length) groups.push({ title: i18n.dirLabel(d.id), color: d.color, items });
         });
       } else if (viewMode === 'recurring') {
         groups = buildDayGroups(list, false);
@@ -571,7 +571,7 @@ const tasksController = (() => {
       });
 
       if (!visibleArchiveItems.length) {
-        container.innerHTML = '<div class="empty-state">Завершённых задач по этим фильтрам нет.</div>';
+        container.innerHTML = `<div class="empty-state">${escapeHtml(i18n.t('tasks.empty_archive'))}</div>`;
         return;
       }
 
@@ -597,13 +597,13 @@ const tasksController = (() => {
       titleEl.value = '';
       onQuickTitleInput('');
       activeTab = 'active';
-      showToast('Задача добавлена', 'success');
+      showToast(i18n.t('tasks.toast.added'), 'success');
       await load(true);
       if (window.fx) {
         fx.highlightAdded('#tasksListContainer', '.task-row', '.task-title', parsed.title);
       }
     } else {
-      showToast(res?.message || 'Ошибка', 'error');
+      showToast(res?.message || i18n.t('common.err_generic'), 'error');
     }
   }
 
@@ -623,7 +623,7 @@ const tasksController = (() => {
     updateHeaderCount();
     renderActiveList();
     showToast(toastMsg, toastType, 4000, {
-      label: 'Отменить',
+      label: i18n.t('common.undo'),
       onClick: () => {
         const entry = pendingRemovals.get(id);
         if (entry) clearTimeout(entry.timer);
@@ -644,7 +644,7 @@ const tasksController = (() => {
       fx.burst(triggerEl, t.direction_color || '#10B981', 14);
       await fx.animateOut(row, 'fx-complete-out', 390);
     }
-    scheduleRemoval(id, 'Задача выполнена', 'success', 'complete_task');
+    scheduleRemoval(id, i18n.t('hub.toast.completed'), 'success', 'complete_task');
   }
 
   async function remove(id, triggerEl = null) {
@@ -655,7 +655,7 @@ const tasksController = (() => {
       fx.shatter(row, '#EF4444', 18);
       await fx.animateOut(row, 'fx-shatter-out', 430);
     }
-    scheduleRemoval(id, 'Задача удалена', 'info', 'delete_task');
+    scheduleRemoval(id, i18n.t('tasks.toast.deleted'), 'info', 'delete_task');
   }
 
   async function deferTomorrow(id, triggerEl = null) {
@@ -669,14 +669,14 @@ const tasksController = (() => {
     const res = await pyApi.call('assign_task_time', id, iso, null);
     if (res && res.status === 'ok') {
       const isTomorrow = iso === resolveQuickDateIso('tomorrow');
-      showToast(isTomorrow ? 'Перенесено на завтра' : `Перенесено на ${iso.slice(8, 10)}.${iso.slice(5, 7)}`, 'info');
+      showToast(isTomorrow ? i18n.t('hub.toast.moved_tomorrow') : i18n.t('hub.toast.moved_date', { date: `${iso.slice(8, 10)}.${iso.slice(5, 7)}` }), 'info');
       await load(true);
     } else {
       if (row) {
         row.classList.remove('fx-defer-out');
         delete row.dataset.fxAnimating;
       }
-      showToast(res?.message || 'Ошибка переноса', 'error');
+      showToast(res?.message || i18n.t('hub.toast.move_err'), 'error');
     }
   }
 
@@ -685,10 +685,10 @@ const tasksController = (() => {
     if (!item) return;
     const res = await pyApi.call('restore_archived_task', item.raw_title);
     if (res && res.status === 'ok') {
-      showToast('Задача возвращена в активные', 'success');
+      showToast(i18n.t('hub.done.restored'), 'success');
       await load(true);
     } else {
-      showToast(res?.message || 'Ошибка восстановления', 'error');
+      showToast(res?.message || i18n.t('tasks.toast.restore_err'), 'error');
     }
   }
 
@@ -702,7 +702,7 @@ const tasksController = (() => {
     }
     const res = await pyApi.call('delete_archived_task', item.raw_title);
     if (res && res.status === 'ok') {
-      showToast('Удалено из архива', 'info');
+      showToast(i18n.t('tasks.toast.arch_deleted'), 'info');
       await load(true);
     }
   }
@@ -738,11 +738,10 @@ const tasksController = (() => {
     closeModal('moveToMediaModal');
     const res = await pyApi.call('transfer_to_media', id, catKey || 'movies', note);
     if (res && res.status === 'ok') {
-      const cat = (window.MEDIA_CATEGORIES || []).find((c) => c.key === catKey);
-      showToast(`Перенесено в Медиа (${cat ? cat.label : catKey})`, 'success');
+      showToast(i18n.t('tasks.toast.moved_media', { cat: i18n.mediaCatLabel(catKey) }), 'success');
       await load(true);
     } else {
-      showToast(res?.message || 'Ошибка переноса', 'error');
+      showToast(res?.message || i18n.t('hub.toast.move_err'), 'error');
     }
   }
 
@@ -795,7 +794,7 @@ const tasksController = (() => {
     if (res && res.status === 'ok' && res.path && inputEl) {
       inputEl.value = res.path;
     } else if (res && res.status === 'error') {
-      showToast(res.message || 'Не удалось открыть диалог', 'error');
+      showToast(res.message || i18n.t('tasks.toast.picker_err'), 'error');
     }
   }
 
@@ -814,12 +813,12 @@ const tasksController = (() => {
     const res = await pyApi.call('edit_task', id, title, dir, due, prio, raw, rec, time, localPath);
     if (res && res.status === 'ok') {
       closeModal('editTaskModal');
-      showToast('Задача обновлена', 'success');
+      showToast(i18n.t('tasks.toast.updated'), 'success');
       if (window.router.currentPage === 'hub') hubController.load(true);
       else if (window.router.currentPage === 'calendar') calendarController.load(true);
       else await load(true);
     } else {
-      showToast(res?.message || 'Ошибка сохранения', 'error');
+      showToast(res?.message || i18n.t('common.err_save'), 'error');
     }
   }
 
