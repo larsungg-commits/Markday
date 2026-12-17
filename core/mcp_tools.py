@@ -84,6 +84,50 @@ TOOLS = [
         },
     },
     {
+        "name": "edit_task",
+        "description": "Edit an existing active task's title, sphere, due date, priority, recurrence, or time while preserving omitted fields and Todoist ID.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_id_or_title": {"type": "string", "description": "Task UUID or exact title."},
+                "title": {"type": "string", "description": "Updated task title (omit to keep current)."},
+                "sphere": {"type": "string", "enum": SPHERES_ENUM, "description": "Updated life sphere (RU or EN alias)."},
+                "due": {"type": "string", "description": "Updated due date YYYY-MM-DD or DD.MM.YYYY, or '' to clear (omit to keep current)."},
+                "priority": {"type": "integer", "minimum": 1, "maximum": 3, "description": "Updated priority 1..3 (omit to keep current)."},
+                "recurrence": {"type": "string", "description": "Updated recurrence text, or '' to clear (omit to keep current)."},
+                "task_time": {"type": "string", "description": "Updated time HH:MM, or '' to clear (omit to keep current)."},
+            },
+            "required": ["task_id_or_title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "add_subtask",
+        "description": "Add a checklist subtask under an existing active task in tasks.json and tasks.md.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_id_or_title": {"type": "string", "description": "Parent task UUID or exact title."},
+                "subtask_title": {"type": "string", "description": "Subtask text."},
+            },
+            "required": ["task_id_or_title", "subtask_title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "toggle_subtask",
+        "description": "Toggle checked status of an existing subtask by subtask ID or title.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_id_or_title": {"type": "string", "description": "Parent task UUID or exact title."},
+                "subtask_id_or_title": {"type": "string", "description": "Subtask UUID or exact title."},
+            },
+            "required": ["task_id_or_title", "subtask_id_or_title"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "reschedule_task",
         "description": "Reschedule or clear due date / time for an active task.",
         "inputSchema": {
@@ -203,20 +247,27 @@ def _match_task_bucket(task: dict, bucket: str) -> bool:
     return True
 
 
-def _resolve_task_id(task_id_or_title: str) -> str:
+def _find_task_record(task_id_or_title: str) -> dict | None:
     key = str(task_id_or_title or "").strip()
     if not key:
-        return ""
+        return None
     low = key.lower()
     sections = tasks_crud.get_tasks("All", "")
     all_tasks = [t for sec in sections for t in sec.get("tasks", [])]
     for t in all_tasks:
         if str(t.get("id", "")) == key:
-            return key
+            return t
     for t in all_tasks:
         if t.get("title", "").strip().lower() == low:
-            return str(t.get("id", ""))
-    return key
+            return t
+    return None
+
+
+def _resolve_task_id(task_id_or_title: str) -> str:
+    rec = _find_task_record(task_id_or_title)
+    if rec:
+        return str(rec.get("id", ""))
+    return str(task_id_or_title or "").strip()
 
 
 def _slim_task(task: dict) -> dict:
@@ -289,6 +340,79 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | None) -> tuple[dict[str
             if not key:
                 return {"status": "error", "message": "task_id_or_title is required"}, True
             res = tasks_crud.complete_task(key)
+            return res, res.get("status") != "ok"
+
+        if name == "edit_task":
+            key = str(args.get("task_id_or_title") or "").strip()
+            if not key:
+                return {"status": "error", "message": "task_id_or_title is required"}, True
+            existing = _find_task_record(key)
+            if not existing:
+                return {"status": "error", "message": f"Task not found: {key}"}, True
+
+            new_title = str(args["title"]).strip() if args.get("title") is not None else existing.get("title", "")
+            if not new_title:
+                return {"status": "error", "message": "title cannot be empty"}, True
+
+            if args.get("sphere") is not None:
+                new_sphere = _normalize_sphere(args.get("sphere"))
+                if new_sphere == "All":
+                    new_sphere = "Прочее"
+            else:
+                new_sphere = existing.get("direction", "Прочее")
+
+            new_due = str(args["due"] or "").strip() if "due" in args else str(existing.get("due_iso") or "")
+            new_priority = int(args["priority"]) if args.get("priority") is not None else int(existing.get("priority") or 1)
+
+            if "recurrence" in args:
+                rec_val = str(args["recurrence"] or "").strip()
+                new_recurrence = "" if rec_val.lower() in ("", "none", "once") else rec_val
+            else:
+                new_recurrence = None
+
+            if "task_time" in args:
+                new_time = str(args["task_time"] or "").strip()
+            else:
+                new_time = None
+
+            res = tasks_crud.edit_task(
+                task_id_or_title=str(existing.get("id", key)),
+                new_title=new_title,
+                new_sphere=new_sphere,
+                new_due=new_due,
+                new_priority=new_priority,
+                raw_title=existing.get("raw_title", ""),
+                new_recurrence=new_recurrence,
+                new_time=new_time,
+            )
+            return res, res.get("status") != "ok"
+
+        if name == "add_subtask":
+            key = str(args.get("task_id_or_title") or "").strip()
+            sub_title = str(args.get("subtask_title") or "").strip()
+            if not key or not sub_title:
+                return {"status": "error", "message": "task_id_or_title and subtask_title are required"}, True
+            task_id = _resolve_task_id(key)
+            res = tasks_crud.add_subtask(task_id, sub_title)
+            tasks_storage.invalidate_tasks_file_cache()
+            return res, res.get("status") != "ok"
+
+        if name == "toggle_subtask":
+            key = str(args.get("task_id_or_title") or "").strip()
+            sub_key = str(args.get("subtask_id_or_title") or "").strip()
+            if not key or not sub_key:
+                return {"status": "error", "message": "task_id_or_title and subtask_id_or_title are required"}, True
+            existing = _find_task_record(key)
+            if not existing:
+                return {"status": "error", "message": f"Task not found: {key}"}, True
+            sub_id = sub_key
+            sub_low = sub_key.lower()
+            for s in existing.get("subtasks", []):
+                if str(s.get("id", "")) == sub_key or str(s.get("content", "")).strip().lower() == sub_low:
+                    sub_id = str(s.get("id", ""))
+                    break
+            res = tasks_crud.toggle_subtask_checked(str(existing.get("id", key)), sub_id)
+            tasks_storage.invalidate_tasks_file_cache()
             return res, res.get("status") != "ok"
 
         if name == "reschedule_task":

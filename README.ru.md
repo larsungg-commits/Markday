@@ -59,7 +59,7 @@
 ### AI & MCP-интеграция (Claude Desktop / Cursor / Antigravity)
 В Markday встроен собственный **Model Context Protocol (MCP)** сервер без сторонних зависимостей (`mcp_server.py` / `MarkdayMCP.exe`), который позволяет AI-ассистенту напрямую читать и обновлять ваши Markdown-задачи, медиа и архив с соблюдением файловых блокировок:
 
-- **Инструменты (`10`):** `get_today_summary`, `list_tasks`, `add_task`, `complete_task`, `reschedule_task`, `list_media`, `add_media`, `update_media_progress`, `search_markday`, `get_storage_info`.
+- **Инструменты (`13`):** `get_today_summary`, `list_tasks`, `add_task`, `edit_task`, `add_subtask`, `toggle_subtask`, `complete_task`, `reschedule_task`, `list_media`, `add_media`, `update_media_progress`, `search_markday`, `get_storage_info`.
 - **Ресурсы (`4`):** `markday://tasks`, `markday://archive`, `markday://media`, `markday://media_archive` (`text/markdown`).
 
 Откройте **Настройки → AI & MCP-интеграция** в самом приложении и нажмите **«Скопировать конфиг»**, чтобы получить готовый JSON для `mcp_config.json` или `claude_desktop_config.json`, например:

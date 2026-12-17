@@ -58,8 +58,11 @@ class TestMcpServerAndTools(unittest.TestCase):
 
                 tools_resp = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
                 tool_names = [t["name"] for t in tools_resp["result"]["tools"]]
-                self.assertEqual(len(tool_names), 10)
+                self.assertEqual(len(tool_names), 13)
                 self.assertIn("get_today_summary", tool_names)
+                self.assertIn("edit_task", tool_names)
+                self.assertIn("add_subtask", tool_names)
+                self.assertIn("toggle_subtask", tool_names)
                 self.assertIn("search_markday", tool_names)
 
                 res_list = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 5, "method": "resources/list"})
@@ -111,11 +114,40 @@ class TestMcpServerAndTools(unittest.TestCase):
                 self.assertEqual(listed2["tasks"][0]["due_iso"], "2026-12-11")
                 self.assertEqual(listed2["tasks"][0]["time"], "15:30")
 
+                # Partial edit_task preserves omitted due/time while switching sphere to Здоровье
+                edited, is_err = mcp_tools.dispatch_tool(
+                    "edit_task",
+                    {"task_id_or_title": task_item["id"], "sphere": "Health", "title": "MCP Pipeline Updated"},
+                )
+                self.assertFalse(is_err)
+                self.assertEqual(edited["status"], "ok")
+                listed_edit, _ = mcp_tools.dispatch_tool("list_tasks", {"query": "MCP Pipeline Updated"})
+                self.assertEqual(listed_edit["count"], 1)
+                self.assertEqual(listed_edit["tasks"][0]["sphere"], "Здоровье")
+                self.assertEqual(listed_edit["tasks"][0]["due_iso"], "2026-12-11")
+                self.assertEqual(listed_edit["tasks"][0]["time"], "15:30")
+
+                # Add and toggle subtask
+                sub_add, is_err = mcp_tools.dispatch_tool(
+                    "add_subtask",
+                    {"task_id_or_title": task_item["id"], "subtask_title": "Bring documents"},
+                )
+                self.assertFalse(is_err)
+                self.assertEqual(sub_add["status"], "ok")
+                sub_tog, is_err = mcp_tools.dispatch_tool(
+                    "toggle_subtask",
+                    {"task_id_or_title": task_item["id"], "subtask_id_or_title": "Bring documents"},
+                )
+                self.assertFalse(is_err)
+                self.assertTrue(sub_tog["checked"])
+                listed_sub, _ = mcp_tools.dispatch_tool("list_tasks", {"query": "MCP Pipeline Updated"})
+                self.assertTrue(any(s["content"] == "Bring documents" and s["checked"] for s in listed_sub["tasks"][0]["subtasks"]))
+
                 # Complete task
                 comp, is_err = mcp_tools.dispatch_tool("complete_task", {"task_id_or_title": task_item["id"]})
                 self.assertFalse(is_err)
                 self.assertEqual(comp["status"], "ok")
-                listed3, _ = mcp_tools.dispatch_tool("list_tasks", {"query": "MCP Pipeline Check"})
+                listed3, _ = mcp_tools.dispatch_tool("list_tasks", {"query": "MCP Pipeline Updated"})
                 self.assertEqual(listed3["count"], 0)
 
                 # Media tools + "series" normalization
@@ -190,7 +222,7 @@ class TestMcpServerAndTools(unittest.TestCase):
             frames = [json.loads(ln) for ln in out_lines]
             self.assertEqual(frames[0]["id"], 1)
             self.assertEqual(frames[1]["id"], 2)
-            self.assertEqual(len(frames[1]["result"]["tools"]), 10)
+            self.assertEqual(len(frames[1]["result"]["tools"]), 13)
             self.assertEqual(frames[2]["id"], 3)
             self.assertFalse(frames[2]["result"]["isError"])
             payload = json.loads(frames[2]["result"]["content"][0]["text"])

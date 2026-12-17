@@ -59,7 +59,7 @@
 ### AI & MCP Integration (Claude Desktop / Cursor / Antigravity)
 Markday ships with a built-in zero-dependency stdio **Model Context Protocol (MCP)** server (`mcp_server.py` / `MarkdayMCP.exe`) so your AI assistant can safely read and manage your Markdown tasks, archive, and media using file locks:
 
-- **Tools (`10`):** `get_today_summary`, `list_tasks`, `add_task`, `complete_task`, `reschedule_task`, `list_media`, `add_media`, `update_media_progress`, `search_markday`, `get_storage_info`.
+- **Tools (`13`):** `get_today_summary`, `list_tasks`, `add_task`, `edit_task`, `add_subtask`, `toggle_subtask`, `complete_task`, `reschedule_task`, `list_media`, `add_media`, `update_media_progress`, `search_markday`, `get_storage_info`.
 - **Resources (`4`):** `markday://tasks`, `markday://archive`, `markday://media`, `markday://media_archive` (`text/markdown`).
 
 Open **Settings → AI & MCP Integration** inside Markday and click **Copy Config** to grab the exact ready-to-paste `mcpServers` JSON for your environment, for example:

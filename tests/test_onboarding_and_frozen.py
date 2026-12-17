@@ -19,7 +19,7 @@ from services import storage as cfg_storage  # noqa: E402
 class TestOnboardingAndFrozenPaths(unittest.TestCase):
     def test_seed_creates_valid_non_overwriting_examples(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            fixed_day = date(2026, 12, 8)
+            fixed_day = date.today()
             res = ensure_onboarding_seed(tmpdir, today=fixed_day, lang="ru")
             self.assertEqual(len(res["created"]), 6)
             self.assertEqual(res["language"], "ru")
@@ -98,7 +98,7 @@ class TestOnboardingAndFrozenPaths(unittest.TestCase):
 
     def test_seed_english_onboarding_parses_cleanly(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            fixed_day = date(2026, 12, 8)
+            fixed_day = date.today()
             res = ensure_onboarding_seed(tmpdir, today=fixed_day, lang="en")
             self.assertEqual(len(res["created"]), 6)
             self.assertEqual(res["language"], "en")
