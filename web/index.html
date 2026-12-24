@@ -5748,9 +5748,6 @@ const mediaController = (() => {
     document.getElementById('mediaModeActualBtn')?.classList.toggle('active', mode === 'active' && !isSearching);
     document.getElementById('mediaModeArchiveBtn')?.classList.toggle('active', mode === 'archive' && !isSearching);
 
-    const quickCard = document.getElementById('mediaQuickAddCard');
-    if (quickCard) quickCard.style.display = (mode === 'archive' && !isSearching) ? 'none' : 'flex';
-
     const subEl = document.getElementById('mediaArchiveSubFilters');
     if (subEl) subEl.style.display = (mode === 'archive' && !isSearching) ? 'inline-flex' : 'none';
 
@@ -5765,6 +5762,7 @@ const mediaController = (() => {
   }
 
   function setMode(m) {
+    const modeChanged = mode !== m;
     mode = m;
     if (searchQuery) {
       searchQuery = '';
@@ -5773,6 +5771,10 @@ const mediaController = (() => {
     }
     syncToolbarState();
     render(true);
+    if (modeChanged) {
+      const area = document.getElementById('mediaContentArea');
+      if (area) area.scrollTop = 0;
+    }
   }
 
   function setCategory(cat) {
