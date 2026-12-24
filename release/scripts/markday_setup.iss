@@ -1,6 +1,6 @@
 ﻿; Markday Windows Installer Script (Inno Setup 6)
 #define MyAppName "Markday"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.1.1"
 #define MyAppExeName "Markday.exe"
 
 [Setup]
@@ -19,7 +19,7 @@ OutputDir=..
 OutputBaseFilename=Markday_Setup
 SetupIconFile=..\..\assets\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=2.0.0
+VersionInfoVersion=2.1.1
 VersionInfoDescription=Markday Installer
 VersionInfoProductName=Markday
 Compression=lzma2

@@ -92,7 +92,7 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
             {
                 "protocolVersion": ver,
                 "capabilities": {"tools": {}, "resources": {}},
-                "serverInfo": {"name": "markday", "version": "2.0.0"},
+                "serverInfo": {"name": "markday", "version": "2.1.1"},
             },
         )
 
