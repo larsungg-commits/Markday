@@ -148,7 +148,8 @@ class TestVoiceAudioStageB(unittest.TestCase):
                 caps_ptr._obj.szPname = names[idx]
                 return 0
 
-        with patch.object(voice_recorder, "_get_winmm", return_value=_FakeWinmm()):
+        with patch.object(voice_recorder.sys, "platform", "win32"), \
+             patch.object(voice_recorder, "_get_winmm", return_value=_FakeWinmm()):
             devs = voice_recorder.list_input_devices()
             self.assertEqual(len(devs), 2)
             self.assertTrue(devs[0]["is_virtual"])

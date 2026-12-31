@@ -77,7 +77,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
         self.assertEqual(tierlist_assets.sanitize_image_ref("https://example.com/a.jpg"), "https://example.com/a.jpg")
         self.assertEqual(tierlist_assets.sanitize_image_ref(".assets/photo.webp"), ".assets/photo.webp")
 
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             api = AppBridge()
             cr = api.create_tierlist({"name_ru": "Медийные женщины", "name_en": "Media Women", "icon": "crown", "color": "#EC4899"})
             self.assertEqual(cr["status"], "ok")
@@ -110,7 +112,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
             self.assertTrue(items[0]["image_src"].startswith("file:///"))
 
     def test_update_item_auto_promotes_rating_and_clears_when_moved_to_active(self):
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             api = AppBridge()
             api.add_media_item("movies", {"title": "Оппенгеймер", "status": "planned", "note": "посмотреть"})
             res = api.update_media_item("movies", "Оппенгеймер", {"rating": 9.1})
@@ -126,7 +130,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
             self.assertIsNone(item2["rating"])
 
     def test_transfer_to_media_with_optional_rating_and_clean_search_subtitle(self):
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             tasks_crud.add_task("Посмотреть Бегущего по лезвию", sphere="Прочее")
             tasks_crud.add_task("Матрица (пересмотр)", sphere="Прочее")
             all_tasks = [t for sec in tasks_crud.get_tasks("All", "") for t in sec["tasks"]]
@@ -180,7 +186,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
         except Exception:
             gif_raw = b""
 
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             api = AppBridge()
             for bad_url in ("http://127.0.0.1/secret.png", "http://169.254.169.254/latest.png", "file:///etc/passwd"):
                 bad = api.save_tierlist_image("movies", "Test", image_url=bad_url)
@@ -239,7 +247,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
                 self.assertEqual(_query_variants("ARCANE 2 СЕЗОН")[0], "ARCANE")
 
     def test_asset_cleanup_shared_dedup_export_and_zoom_api(self):
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             api = AppBridge()
             tl_dir = os.path.join(tmpdir, "Personal", "TierLists")
             img1 = api.save_tierlist_image("games", "Item A", data_url=_TINY_PNG_B64)
@@ -275,7 +285,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
     def test_paste_tierlist_image_from_clipboard_bitmap_file_list_and_empty(self):
         from PIL import Image
 
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             api = AppBridge()
             with patch("PIL.ImageGrab.grabclipboard", return_value=None):
                 empty_res = api.paste_tierlist_image("games", "Clipboard Test")
@@ -303,7 +315,9 @@ class TestTierlistsUpgrade(unittest.TestCase):
             def json(self):
                 return self._json
 
-        with tempfile.TemporaryDirectory() as tmpdir, _IsolatedTierlistUpgradeEnv(tmpdir):
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             _IsolatedTierlistUpgradeEnv(tmpdir), \
+             patch("core.tierlist_assets._grab_darwin_clipboard", return_value=None):
             api = AppBridge()
 
             def _fake_fetch(method, url, headers=None, params=None, timeout=None):
