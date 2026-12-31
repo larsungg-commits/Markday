@@ -417,7 +417,7 @@ const appController = (() => {
           return;
         }
       }
-      if (ev.key === 'F9') {
+      if (ev.key === 'F9' || ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.code === 'KeyM')) {
         ev.preventDefault();
         window.aiController?.handleHotkey();
         return;

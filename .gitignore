@@ -16,8 +16,12 @@ dist/
 build/
 release/*.exe
 release/*.zip
+release/*.dmg
 release/SHA256SUMS.txt
 release/Markday/
+release/Markday.app/
+release/scripts/*.iconset/
+assets/app_icon.icns
 assets/*.log
 assets/mascot_*.webp
 Docs/Design/Sprints/

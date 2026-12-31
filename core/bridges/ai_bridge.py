@@ -18,7 +18,17 @@ def _localize_recorder_error(exc: VoiceRecorderError, lang: str) -> str:
     is_en = lang == "en"
     code = getattr(exc, "code", "recorder_error")
     if code == "unsupported_platform":
-        return "Microphone capture is supported only on Windows" if is_en else "Запись с микрофона поддерживается только на Windows"
+        return (
+            "Microphone capture is unavailable on this platform"
+            if is_en
+            else "Запись с микрофона недоступна на этой платформе"
+        )
+    if code == "mic_denied":
+        return (
+            "Microphone access denied. Enable Markday in System Settings -> Privacy & Security -> Microphone"
+            if is_en
+            else "Нет доступа к микрофону. Разрешите Markday в Системных настройках -> Конфиденциальность и безопасность -> Микрофон"
+        )
     if code == "already_recording":
         return "Recording is already active" if is_en else "Запись уже идёт"
     if code == "not_recording":

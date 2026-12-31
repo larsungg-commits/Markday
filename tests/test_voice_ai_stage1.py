@@ -55,6 +55,7 @@ class TestVoiceAIStage1(unittest.TestCase):
             }
         )
         with patch.object(secrets, "_HAS_KEYRING", False), \
+             patch.object(secrets.sys, "platform", "win32"), \
              patch.object(secrets, "_HAS_WIN32CRED", True), \
              patch.object(secrets, "_win32cred", fake, create=True), \
              patch.object(secrets, "get_config", return_value={}), \
@@ -197,7 +198,8 @@ class TestVoiceAIStage1(unittest.TestCase):
                 return 0
 
         rec = voice_recorder.VoiceRecorder(max_duration_sec=10.0)
-        with patch.object(voice_recorder, "_get_winmm", return_value=_FakeWinmm()):
+        with patch.object(voice_recorder.sys, "platform", "win32"), \
+             patch.object(voice_recorder, "_get_winmm", return_value=_FakeWinmm()):
             rec.start()
             self.assertTrue(rec.is_recording())
             with self.assertRaises(voice_recorder.VoiceRecorderError):
@@ -211,7 +213,8 @@ class TestVoiceAIStage1(unittest.TestCase):
         for path in created_paths:
             self.assertFalse(os.path.exists(path))
 
-        with patch.object(voice_recorder, "_get_winmm", return_value=None):
+        with patch.object(voice_recorder.sys, "platform", "win32"), \
+             patch.object(voice_recorder, "_get_winmm", return_value=None):
             with self.assertRaises(voice_recorder.VoiceRecorderError) as ctx:
                 rec.start()
             self.assertEqual(ctx.exception.code, "unsupported_platform")

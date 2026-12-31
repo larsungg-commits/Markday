@@ -227,5 +227,124 @@ def get_window_icon_path(resource_dir: str) -> str | None:
     return None
 
 
-def apply_webview_zoom(_window, _scale_mode: str = "auto") -> dict:
-    return {"applied": False, "scale": 1.0}
+_DARWIN_HOOKS_INSTALLED = False
+
+
+def compute_auto_ui_scale(width: int, height: int) -> float:
+    if width >= 2100 and height >= 1100:
+        return 1.2
+    if width >= 1650 and height >= 900:
+        return 1.12
+    if width >= 1480 and height >= 820:
+        return 1.06
+    return 1.0
+
+
+def apply_webview_zoom(window, scale_mode: str = "auto") -> dict:
+    """Applies UI scaling via WKWebView native pageZoom on macOS."""
+    if sys.platform != "darwin":
+        return {"applied": False, "scale": 1.0}
+    raw = str(scale_mode or "auto").strip().lower()
+    try:
+        native = getattr(window, "native", None)
+        if not native:
+            return {"applied": False, "scale": 1.0}
+
+        lw = int(getattr(window, "width", 0) or 0)
+        lh = int(getattr(window, "height", 0) or 0)
+        if lw <= 0 or lh <= 0:
+            try:
+                sz = native.frame().size
+                lw, lh = int(sz.width), int(sz.height)
+            except Exception:
+                lw, lh = 1360, 860
+
+        if raw in ("", "auto"):
+            eff = compute_auto_ui_scale(lw, lh)
+        else:
+            try:
+                eff = max(0.85, min(1.35, float(raw)))
+            except ValueError:
+                eff = compute_auto_ui_scale(lw, lh)
+
+        wv = getattr(native, "webview", None)
+        if wv is not None and hasattr(wv, "setPageZoom_"):
+            try:
+                from PyObjCTools import AppHelper  # type: ignore
+
+                AppHelper.callAfter(wv.setPageZoom_, float(eff))
+            except Exception:
+                wv.setPageZoom_(float(eff))
+            return {"applied": True, "scale": float(eff)}
+        return {"applied": False, "scale": 1.0}
+    except Exception:
+        return {"applied": False, "scale": 1.0}
+
+
+def install_darwin_app_hooks(window, on_terminate=None) -> bool:
+    """Installs Dock reopen (show hidden window) and Cmd+Q quit hooks on macOS AppDelegate."""
+    global _DARWIN_HOOKS_INSTALLED
+    if sys.platform != "darwin":
+        return False
+    if _DARWIN_HOOKS_INSTALLED:
+        return True
+    try:
+        import objc  # type: ignore
+        from webview.platforms.cocoa import BrowserView  # type: ignore
+
+        app_cls = getattr(BrowserView, "AppDelegate", None)
+        if app_cls is None:
+            return False
+
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, has_visible):
+            if not has_visible and window is not None:
+                try:
+                    window.show()
+                    window.restore()
+                except Exception:
+                    pass
+            return True
+
+        objc.classAddMethod(
+            app_cls,
+            b"applicationShouldHandleReopen:hasVisibleWindows:",
+            applicationShouldHandleReopen_hasVisibleWindows_,
+        )
+
+        orig_term = getattr(app_cls, "applicationShouldTerminate_", None)
+
+        def applicationShouldTerminate_(self, app):
+            if callable(on_terminate):
+                try:
+                    on_terminate()
+                except Exception:
+                    pass
+            if callable(orig_term):
+                return orig_term(self, app)
+            return True
+
+        objc.classAddMethod(
+            app_cls,
+            b"applicationShouldTerminate:",
+            applicationShouldTerminate_,
+        )
+        _DARWIN_HOOKS_INSTALLED = True
+        return True
+    except Exception:
+        return False
+
+
+def activate_existing_darwin_instance(bundle_id: str = "com.markday.desktop") -> bool:
+    if sys.platform != "darwin":
+        return False
+    try:
+        from AppKit import NSApplicationActivateIgnoringOtherApps, NSRunningApplication  # type: ignore
+
+        apps = NSRunningApplication.runningApplicationsWithBundleIdentifier_(bundle_id)
+        for app in apps or []:
+            if int(app.processIdentifier()) != os.getpid():
+                app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+                return True
+    except Exception:
+        pass
+    return False

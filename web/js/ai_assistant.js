@@ -188,7 +188,7 @@ const aiController = (() => {
     if (!inp) return;
     controlsBound = true;
     inp.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' && ev.ctrlKey && currentPlan?.mode === 'confirm' && selectedActionIds.size > 0) {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && currentPlan?.mode === 'confirm' && selectedActionIds.size > 0) {
         ev.preventDefault();
         confirm();
         return;

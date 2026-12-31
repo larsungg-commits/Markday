@@ -1,4 +1,4 @@
-name: Release Windows Installer
+name: Release Cross-Platform Installers
 
 on:
   push:
@@ -13,9 +13,9 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
 
@@ -38,21 +38,72 @@ jobs:
           & powershell -NoProfile -ExecutionPolicy Bypass -File release/scripts/build_release.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Generate SHA256 checksums
-        shell: pwsh
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: markday-windows
+          path: |
+            release/Markday_Setup.exe
+            release/Markday_Portable.zip
+          if-no-files-found: error
+
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies & PyInstaller
         run: |
-          $files = Get-Item "release/Markday_Setup.exe", "release/Markday_Portable.zip"
-          $lines = foreach ($f in $files) {
-            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$h  $($f.Name)"
-          }
-          [System.IO.File]::WriteAllLines("release/SHA256SUMS.txt", $lines)
+          uv sync --locked
+          uv pip install pyinstaller
+
+      - name: Build macOS DMG (${{ matrix.arch }})
+        run: bash release/scripts/build_macos.sh ${{ matrix.arch }}
+
+      - name: Upload macOS artifact (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: markday-macos-${{ matrix.arch }}
+          path: release/Markday_macOS_${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: dist-artifacts
+        run: |
+          ls -lh
+          sha256sum Markday_Setup.exe Markday_Portable.zip Markday_macOS_arm64.dmg Markday_macOS_x64.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
-            release/Markday_Setup.exe
-            release/Markday_Portable.zip
-            release/SHA256SUMS.txt
+            dist-artifacts/Markday_Setup.exe
+            dist-artifacts/Markday_Portable.zip
+            dist-artifacts/Markday_macOS_arm64.dmg
+            dist-artifacts/Markday_macOS_x64.dmg
+            dist-artifacts/SHA256SUMS.txt
