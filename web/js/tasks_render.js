@@ -110,11 +110,16 @@ const tasksRender = (() => {
   }
 
   function renderMoveMediaCatGridHtml(cats) {
-    return (cats || []).map((c) => `
-      <button type="button" class="move-media-cat-btn" data-action="confirm-move-media" data-move-cat="${escapeHtml(c.key)}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px; height:15px; color:${c.color}; flex-shrink:0;">${c.svg}</svg>
-        <span>${escapeHtml(i18n.mediaCatLabel(c.key))}</span>
-      </button>`).join('');
+    return (cats || []).map((c) => {
+      const iconHtml = c.svg
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px; height:15px; color:${escapeHtml(c.color || '#6366F1')}; flex-shrink:0;">${c.svg}</svg>`
+        : `<span style="font-size:15px; line-height:1; flex-shrink:0;">${escapeHtml(c.emoji || '⭐')}</span>`;
+      return `
+        <button type="button" class="move-media-cat-btn" data-action="confirm-move-media" data-move-cat="${escapeHtml(c.key)}">
+          ${iconHtml}
+          <span>${escapeHtml(i18n.mediaCatLabel(c.key))}</span>
+        </button>`;
+    }).join('');
   }
 
   return {

@@ -1,115 +1,69 @@
 """Minimalist settings service for Markday (theme, language, scale, tray, autostart, Todoist, file paths)."""
-import ctypes
 import json
-import locale
 import os
 import shutil
 import sys
 import zipfile
 
 from core.atomic_io import AtomicFileLock
-from services import storage as cfg_storage
+from services import platform as platform_svc, storage as cfg_storage
 from services.storage import BASE_DIR, CONFIG_PATH, get_config, save_config
-from services.secrets import delete_secret, get_todoist_token, set_secret
-
-try:
-    import winreg
-except ImportError:
-    winreg = None
+from services.secrets import delete_secret, get_gemini_api_key, get_todoist_token, set_secret
 
 _AUTOSTART_NAMES = ("Markday", "Life OS", "AntiProcrastinator", "Life_OS", "LifeOS")
 _AUTOSTART_CACHE = None
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+def _apply_secret_setting(
+    existing: dict,
+    new_settings: dict,
+    secret_name: str,
+    clear_flag: str,
+    payload_keys: tuple[str, ...],
+    legacy_config_key: str,
+) -> None:
+    if new_settings.pop(clear_flag, False):
+        delete_secret(secret_name)
+        for key in payload_keys:
+            existing.pop(key, None)
+
+    for key in payload_keys:
+        if key in new_settings:
+            val = str(new_settings.pop(key) or "").strip()
+            if val:
+                if set_secret(secret_name, val):
+                    for cfg_key in payload_keys:
+                        existing.pop(cfg_key, None)
+                else:
+                    existing[legacy_config_key] = val
 
 
 def detect_system_language() -> str:
     """Detects OS UI language and returns 'ru' or 'en' (default 'en' for non-Russian locales)."""
-    if sys.platform == "win32":
-        try:
-            lang_id = int(ctypes.windll.kernel32.GetUserDefaultUILanguage())
-            if (lang_id & 0x3FF) == 0x19:
-                return "ru"
-            return "en"
-        except Exception:
-            pass
-    try:
-        loc = (locale.getlocale()[0] or os.environ.get("LANG") or "").lower()
-        if loc.startswith("ru"):
-            return "ru"
-    except Exception:
-        pass
-    return "en"
+    return platform_svc.detect_os_language()
 
 
 def is_autostart_registered() -> bool:
     global _AUTOSTART_CACHE
     if _AUTOSTART_CACHE is not None:
         return _AUTOSTART_CACHE
-    if winreg is None:
-        _AUTOSTART_CACHE = False
-        return False
-    try:
-        key = winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER,
-            r"Software\Microsoft\Windows\CurrentVersion\Run",
-            0,
-            winreg.KEY_READ,
-        )
-        found = False
-        for name in _AUTOSTART_NAMES:
-            try:
-                val, _ = winreg.QueryValueEx(key, name)
-                if val:
-                    found = True
-                    break
-            except OSError:
-                pass
-        winreg.CloseKey(key)
-        _AUTOSTART_CACHE = found
-        return found
-    except Exception:
-        return False
+    _AUTOSTART_CACHE = platform_svc.is_autostart_enabled(_AUTOSTART_NAMES)
+    return _AUTOSTART_CACHE
 
 
 def set_autostart_registered(enabled: bool) -> None:
     global _AUTOSTART_CACHE
-    if winreg is None:
-        return
-    try:
-        key = winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER,
-            r"Software\Microsoft\Windows\CurrentVersion\Run",
-            0,
-            winreg.KEY_ALL_ACCESS,
-        )
-        if enabled:
-            if getattr(sys, "frozen", False):
-                cmd = f'"{sys.executable}"'
-            else:
-                main_path = os.path.join(BASE_DIR, "desktop_app.py")
-                venv_pyw = os.path.join(BASE_DIR, ".venv", "Scripts", "pythonw.exe")
-                if os.path.exists(venv_pyw):
-                    cmd = f'"{venv_pyw}" "{main_path}"'
-                else:
-                    py_path = sys.executable.replace("python.exe", "pythonw.exe")
-                    cmd = f'"{py_path}" "{main_path}"'
-            winreg.SetValueEx(key, "Markday", 0, winreg.REG_SZ, cmd)
-            for old_name in _AUTOSTART_NAMES:
-                if old_name != "Markday":
-                    try:
-                        winreg.DeleteValue(key, old_name)
-                    except OSError:
-                        pass
-            _AUTOSTART_CACHE = True
-        else:
-            for name in _AUTOSTART_NAMES:
-                try:
-                    winreg.DeleteValue(key, name)
-                except OSError:
-                    pass
-            _AUTOSTART_CACHE = False
-        winreg.CloseKey(key)
-    except Exception as e:
-        print(f"[SettingsService] Error updating autostart: {e}")
+    state = platform_svc.set_autostart_enabled(
+        enabled,
+        names=_AUTOSTART_NAMES,
+        base_dir=BASE_DIR,
+        is_frozen=getattr(sys, "frozen", False),
+        executable=sys.executable,
+        entrypoint="desktop_app.py",
+    )
+    if state is not None:
+        _AUTOSTART_CACHE = state
 
 
 def get_default_data_dir() -> str:
@@ -131,6 +85,7 @@ def _default_rel_paths() -> dict:
         "tasks_md": os.path.join("Personal", "Tasks", "tasks.md"),
         "archive_md": os.path.join("Personal", "Tasks", "archive.md"),
         "recurring_tasks_md": os.path.join("Personal", "Regular", "recurring_tasks.md"),
+        "tierlists_dir": os.path.join("Personal", "TierLists"),
         "media_md": os.path.join("Personal", "Media", "media.md"),
         "media_archive_md": os.path.join("Personal", "Media", "media_archive.md"),
     }
@@ -142,6 +97,7 @@ def get_default_paths() -> dict:
         "tasks_md": os.path.join(base, "Personal", "Tasks", "tasks.md"),
         "archive_md": os.path.join(base, "Personal", "Tasks", "archive.md"),
         "recurring_tasks_md": os.path.join(base, "Personal", "Regular", "recurring_tasks.md"),
+        "tierlists_dir": os.path.join(base, "Personal", "TierLists"),
         "media_md": os.path.join(base, "Personal", "Media", "media.md"),
         "media_archive_md": os.path.join(base, "Personal", "Media", "media_archive.md"),
     }
@@ -174,12 +130,12 @@ def get_mcp_config() -> dict:
     """Builds client-ready mcpServers JSON snippet for Claude Desktop, Cursor, or Antigravity."""
     if getattr(sys, "frozen", False):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
-        command = os.path.normpath(os.path.join(exe_dir, "MarkdayMCP.exe"))
+        command = os.path.normpath(os.path.join(exe_dir, platform_svc.mcp_binary_name()))
         args: list[str] = []
         mode = "frozen"
     else:
         py_exe = sys.executable
-        if os.path.basename(py_exe).lower() == "pythonw.exe":
+        if sys.platform == "win32" and os.path.basename(py_exe).lower() == "pythonw.exe":
             sibling = os.path.join(os.path.dirname(py_exe), "python.exe")
             if os.path.isfile(sibling):
                 py_exe = sibling
@@ -213,6 +169,10 @@ def get_settings() -> dict:
         language = detect_system_language()
 
     token = get_todoist_token()
+    gemini_key = get_gemini_api_key()
+    gemini_model = str(cfg.get("gemini_model") or DEFAULT_GEMINI_MODEL).strip()
+    if gemini_model.startswith("models/"):
+        gemini_model = gemini_model[len("models/"):]
     return {
         "user_name": cfg.get("user_name", "User"),
         "language": language,
@@ -224,6 +184,11 @@ def get_settings() -> dict:
         "todoist_sync_interval": int(cfg.get("todoist_sync_interval", 5)),
         "todoist_token": "",
         "has_todoist_token": bool(token),
+        "gemini_api_key": "",
+        "has_gemini_key": bool(gemini_key),
+        "gemini_model": gemini_model or DEFAULT_GEMINI_MODEL,
+        "ai_mic_label": str(cfg.get("ai_mic_label") or "").strip(),
+        "ai_vad_enabled": bool(cfg.get("ai_vad_enabled", True)),
         "proxy": cfg.get("proxy", ""),
         "data_dir": active_data_dir,
         "is_custom_data_dir": is_custom_data_dir,
@@ -262,9 +227,14 @@ def set_data_dir(new_dir: str) -> dict:
             "is_custom": is_custom,
         }
 
+    target_tl_dir = os.path.join(target_dir, "TierLists")
+    has_tl = os.path.isdir(target_tl_dir) and any(
+        fn.lower().endswith(".md") for fn in os.listdir(target_tl_dir)
+    )
     has_existing = (
         os.path.isfile(os.path.join(target_dir, "Tasks", "tasks.md"))
         or os.path.isfile(os.path.join(target_dir, "Media", "media.md"))
+        or has_tl
     )
 
     copied_count = 0
@@ -285,6 +255,14 @@ def set_data_dir(new_dir: str) -> dict:
             (cur_paths.get("media_archive_md", os.path.join(cur_dir, "Media", "media_archive.md")), os.path.join(target_dir, "Media", "media_archive.md")),
             (os.path.join(cur_dir, "START_HERE.md"), os.path.join(target_dir, "START_HERE.md")),
         ]
+        cur_tl_dir = cur_paths.get("tierlists_dir", os.path.join(cur_dir, "TierLists"))
+        if os.path.isdir(cur_tl_dir):
+            for root_tl, _, files_tl in os.walk(cur_tl_dir):
+                for fn in sorted(files_tl):
+                    if fn.lower().endswith(".md"):
+                        src_tl = os.path.join(root_tl, fn)
+                        rel_tl = os.path.relpath(src_tl, cur_tl_dir)
+                        copy_pairs.append((src_tl, os.path.join(target_tl_dir, rel_tl)))
         for src, dst in copy_pairs:
             if not src or not os.path.isfile(src):
                 continue
@@ -301,6 +279,7 @@ def set_data_dir(new_dir: str) -> dict:
             "tasks_md": os.path.join(target_dir, "Tasks", "tasks.md"),
             "archive_md": os.path.join(target_dir, "Tasks", "archive.md"),
             "recurring_tasks_md": os.path.join(target_dir, "Regular", "recurring_tasks.md"),
+            "tierlists_dir": target_tl_dir,
             "media_md": os.path.join(target_dir, "Media", "media.md"),
             "media_archive_md": os.path.join(target_dir, "Media", "media_archive.md"),
         }
@@ -350,7 +329,7 @@ def create_data_backup(dest_zip_path: str) -> dict:
 
     if os.path.isdir(data_dir):
         for root, dirnames, files in os.walk(data_dir):
-            dirnames[:] = [d for d in dirnames if d not in (".locks", "__pycache__", ".git")]
+            dirnames[:] = [d for d in dirnames if d not in (".locks", "__pycache__", ".git") and not d.startswith("_backup")]
             for fn in sorted(files):
                 low = fn.lower()
                 if low.endswith((".oslock", ".tmp", ".bak")) or not low.endswith((".md", ".json")):
@@ -406,21 +385,32 @@ def save_settings(new_settings: dict) -> dict:
             set_autostart_registered(autostart_val)
             existing["autostart"] = autostart_val
 
-        if new_settings.pop("clear_todoist_token", False):
-            delete_secret("todoist_api_token")
-            existing.pop("todoist_token", None)
-            existing.pop("todoist_api_token", None)
+        _apply_secret_setting(
+            existing,
+            new_settings,
+            secret_name="todoist_api_token",
+            clear_flag="clear_todoist_token",
+            payload_keys=("todoist_token", "todoist_api_token"),
+            legacy_config_key="todoist_token",
+        )
+        _apply_secret_setting(
+            existing,
+            new_settings,
+            secret_name="gemini_api_key",
+            clear_flag="clear_gemini_api_key",
+            payload_keys=("gemini_api_key", "gemini_key"),
+            legacy_config_key="gemini_api_key",
+        )
 
-        for token_key in ("todoist_token", "todoist_api_token"):
-            if token_key in new_settings:
-                val = str(new_settings.pop(token_key) or "").strip()
-                if val:
-                    stored_secure = set_secret("todoist_api_token", val)
-                    if stored_secure:
-                        existing.pop("todoist_token", None)
-                        existing.pop("todoist_api_token", None)
-                    else:
-                        existing["todoist_token"] = val
+        if "gemini_model" in new_settings:
+            model_name = str(new_settings.pop("gemini_model") or "").strip()
+            if model_name.startswith("models/"):
+                model_name = model_name[len("models/"):]
+            existing["gemini_model"] = model_name or DEFAULT_GEMINI_MODEL
+        if "ai_mic_label" in new_settings:
+            existing["ai_mic_label"] = str(new_settings.pop("ai_mic_label") or "").strip()
+        if "ai_vad_enabled" in new_settings:
+            existing["ai_vad_enabled"] = bool(new_settings.pop("ai_vad_enabled"))
 
         ui = existing.setdefault("ui", {})
         if "language" in new_settings:
@@ -449,6 +439,11 @@ def save_settings(new_settings: dict) -> dict:
                 existing[k] = v
 
         if save_config(existing):
+            try:
+                from services.http_transport import invalidate_http_pools
+                invalidate_http_pools()
+            except Exception:
+                pass
             return {"status": "ok"}
         return {"status": "error", "message": f"Failed to write {CONFIG_PATH}"}
     except Exception as e:

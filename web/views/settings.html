@@ -66,7 +66,7 @@
           </label>
           <label class="settings-check-row">
             <input type="checkbox" id="cfgAutostart">
-            <span data-i18n="settings.autostart">Автозапуск с Windows</span>
+            <span data-i18n="settings.autostart">Автозапуск с системой</span>
           </label>
         </div>
       </div>
@@ -98,13 +98,108 @@
         </div>
 
         <div class="settings-card-footer">
-          <span class="card-meta" data-i18n="settings.token_hint">Токен хранится локально в защищённом хранилище Windows (Markday).</span>
+          <span class="card-meta" data-i18n="settings.token_hint">Токен хранится локально в защищённом системном хранилище (Markday).</span>
           <button type="button" class="btn btn-sm" data-i18n="settings.sync_now" onclick="appController.triggerSync()">Синхронизировать сейчас</button>
         </div>
       </div>
     </div>
 
-    <!-- Card 3: Markdown Storage Paths & Cloud Sync -->
+    <!-- Card 2b: Voice AI Assistant (Gemini) -->
+    <div class="card settings-card">
+      <div class="card-header">
+        <div class="card-title" data-i18n="settings.ai.card">Голосовой AI-ассистент (Gemini)</div>
+        <span id="cfgAiConnBadge" class="tag tag-muted" data-i18n="settings.checking">Проверка...</span>
+      </div>
+
+      <div class="settings-ai-grid">
+        <div class="form-field">
+          <label class="form-label" for="cfgGeminiKey" data-i18n="settings.ai.key_label">Gemini API Key</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="password" id="cfgGeminiKey" class="input" style="flex:1;" data-i18n-placeholder="settings.ai.key_ph_empty" placeholder="Вставь ключ из Google AI Studio (AIza...)">
+            <button type="button" id="cfgClearGeminiBtn" class="btn btn-sm btn-danger" style="display:none;" data-i18n="settings.clear_btn" onclick="settingsController.clearGeminiKey()">Очистить</button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="cfgGeminiModel" data-i18n="settings.ai.model_label">Модель Gemini</label>
+          <select id="cfgGeminiModel" class="select">
+            <option value="gemini-3.5-flash-lite" data-i18n="settings.ai.model_lite">gemini-3.5-flash-lite (Рекомендуется: голос + JSON)</option>
+            <option value="gemini-flash-lite-latest" data-i18n="settings.ai.model_latest_lite">gemini-flash-lite-latest (Актуальная Lite)</option>
+            <option value="gemini-3.5-flash" data-i18n="settings.ai.model_flash">gemini-3.5-flash (Старшая Flash)</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="cfgAiMicSelect" data-i18n="settings.ai.mic_label">Микрофон для голосового ввода</label>
+          <select id="cfgAiMicSelect" class="select"></select>
+        </div>
+
+        <div class="form-field" style="justify-content:flex-end;">
+          <label class="settings-check-row" style="min-height:36px;">
+            <input type="checkbox" id="cfgAiVadEnabled" checked>
+            <span data-i18n="settings.ai.vad_label">Авто-стоп записи после паузы (VAD)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-card-footer">
+        <span class="card-meta" data-i18n="settings.ai.hint">Опционально: без ключа Markday работает полностью автономно. Бесплатный ключ можно получить на aistudio.google.com (хранится в системном хранилище). Вызов в окне: F9.</span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span id="cfgAiTestStatus" class="settings-ai-test-status"></span>
+          <button type="button" id="cfgTestAiBtn" class="btn btn-sm" onclick="settingsController.testAiConnection()" data-i18n="settings.ai.test_btn">Проверить связь</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Tier Lists Manager, Export & Friend Import -->
+    <div class="card settings-card">
+      <div class="card-header">
+        <div class="card-title" data-i18n="settings.tl.card_title">Тир-листы и обмен с друзьями</div>
+        <span class="tag tag-muted" style="font-family: var(--font-mono);" data-i18n="settings.tl.card_badge">1 тир-лист = 1 .md</span>
+      </div>
+
+      <div class="settings-tierlists-grid">
+        <!-- Left: Personal Tier Lists CRUD & Order -->
+        <div class="settings-tl-panel">
+          <div class="settings-tl-subhead">
+            <div>
+              <div class="settings-tl-subtitle" data-i18n="settings.tl.my_lists">Мои тир-листы</div>
+              <div class="card-meta" data-i18n="settings.tl.my_lists_hint">Игры, фильмы, рестораны, блюда — любые личные рейтинги</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="settingsTierlistController.openCreateModal()" data-i18n="settings.tl.create_btn">+ Новый тир-лист</button>
+          </div>
+          <div id="cfgTierlistsList" class="settings-tl-list"></div>
+        </div>
+
+        <!-- Right: Export .md / Clipboard & Friend Import -->
+        <div class="settings-tl-panel">
+          <div class="settings-tl-subhead">
+            <div>
+              <div class="settings-tl-subtitle" data-i18n="settings.tl.share_title">Экспорт и импорт (для сравнения)</div>
+              <div class="card-meta" data-i18n="settings.tl.share_hint">Скопируйте или скачайте .md со всем архивом, либо загрузите лист друга</div>
+            </div>
+          </div>
+
+          <div class="settings-export-box">
+            <div class="settings-export-row">
+              <select id="cfgExportTierlistSel" class="select" style="flex:1.2; min-width:140px;" aria-label="Tier list for export"></select>
+              <input type="text" id="cfgExportAuthor" class="input" style="flex:0.8; min-width:120px;" data-i18n-placeholder="settings.tl.author_ph" placeholder="Ваше имя (опц.)">
+            </div>
+            <div class="settings-export-actions">
+              <button type="button" class="btn btn-sm" onclick="settingsTierlistController.copyExportMarkdown()" data-i18n="settings.tl.export_copy">📋 Скопировать Markdown</button>
+              <button type="button" class="btn btn-sm" onclick="settingsTierlistController.saveExportFile()" data-i18n="settings.tl.export_save">💾 Скачать .md файл</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="settingsTierlistController.openImportModal()" data-i18n="settings.tl.import_paste">📥 Вставить от друга</button>
+              <button type="button" class="btn btn-sm" onclick="settingsTierlistController.importFromFile()" data-i18n="settings.tl.import_file">📂 Загрузить .md</button>
+            </div>
+          </div>
+
+          <div class="settings-tl-subtitle" style="margin-top:4px;" data-i18n="settings.tl.imported_title">Импортированные листы друзей</div>
+          <div id="cfgSharedTierlistsList" class="settings-tl-list settings-shared-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: Markdown Storage Paths & Cloud Sync -->
     <div class="card settings-card">
       <div class="card-header">
         <div class="card-title" data-i18n="settings.files_card">Файлы данных (Markdown)</div>

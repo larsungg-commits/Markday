@@ -95,6 +95,24 @@ function highlightMatchedItem(containerId, itemSelector, titleSelector, title) {
 }
 window.highlightMatchedItem = highlightMatchedItem;
 
+async function copyTextToClipboard(text) {
+  if (!text) return false;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+  return true;
+}
+window.copyTextToClipboard = copyTextToClipboard;
+
 const DIRECTIONS = [
   { id: 'Работа', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.12)' },
   { id: 'Учёба', color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.12)' },
@@ -424,6 +442,8 @@ const pyApi = {
     'get_archived_tasks',
     'get_media_items',
     'get_in_progress_media',
+    'get_tierlists',
+    'get_shared_tierlists',
     'get_settings'
   ]),
   _invalidationMap: {
@@ -435,7 +455,7 @@ const pyApi = {
     add_subtask: ['get_tasks', 'get_hub_data'],
     toggle_subtask_checked: ['get_tasks', 'get_hub_data'],
     delete_subtask: ['get_tasks', 'get_hub_data'],
-    transfer_to_media: ['get_hub_data', 'get_tasks', 'get_calendar_data', 'get_media_items', 'get_in_progress_media'],
+    transfer_to_media: ['get_hub_data', 'get_tasks', 'get_calendar_data', 'get_media_items', 'get_in_progress_media', 'get_tierlists'],
     assign_task_time: ['get_hub_data', 'get_tasks', 'get_calendar_data'],
     update_task_time_duration: ['get_hub_data', 'get_tasks', 'get_calendar_data'],
     unassign_task_time: ['get_hub_data', 'get_tasks', 'get_calendar_data'],
@@ -444,14 +464,23 @@ const pyApi = {
     save_corrected_archive_date: ['get_archived_tasks', 'get_hub_data'],
     edit_archived_task: ['get_archived_tasks', 'get_hub_data'],
     delete_archived_task: ['get_archived_tasks', 'get_hub_data'],
-    add_media_item: ['get_media_items', 'get_in_progress_media', 'get_hub_data'],
-    update_media_item: ['get_media_items', 'get_in_progress_media', 'get_hub_data'],
-    update_media_progress: ['get_media_items', 'get_in_progress_media', 'get_hub_data'],
-    delete_media_item: ['get_media_items', 'get_in_progress_media', 'get_hub_data'],
+    add_media_item: ['get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_hub_data'],
+    update_media_item: ['get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_hub_data'],
+    update_media_progress: ['get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_hub_data'],
+    delete_media_item: ['get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_hub_data'],
+    create_tierlist: ['get_tierlists', 'get_media_items', 'get_hub_data'],
+    update_tierlist_meta: ['get_tierlists', 'get_media_items', 'get_in_progress_media', 'get_hub_data'],
+    reorder_tierlists: ['get_tierlists', 'get_media_items'],
+    delete_tierlist: ['get_tierlists', 'get_media_items', 'get_in_progress_media', 'get_hub_data'],
+    import_shared_tierlist: ['get_shared_tierlists'],
+    import_tierlist_from_file: ['get_shared_tierlists'],
+    delete_shared_tierlist: ['get_shared_tierlists'],
+    link_shared_aliases: ['get_shared_tierlists'],
+    copy_shared_item_to_personal: ['get_media_items', 'get_tierlists', 'get_hub_data'],
     save_settings: ['get_settings', 'get_hub_data'],
-    choose_data_folder: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media'],
-    set_data_dir: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media'],
-    reset_data_dir: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media'],
+    choose_data_folder: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_shared_tierlists'],
+    set_data_dir: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_shared_tierlists'],
+    reset_data_dir: ['get_settings', 'get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks', 'get_media_items', 'get_in_progress_media', 'get_tierlists', 'get_shared_tierlists'],
     trigger_todoist_sync: ['get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks'],
     clear_tasks_cache: ['get_hub_data', 'get_tasks', 'get_calendar_data', 'get_archived_tasks']
   },

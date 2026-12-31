@@ -153,9 +153,9 @@
           <label class="form-label" for="editMediaStatus" data-i18n="modal.edit_media.status">Статус</label>
           <select id="editMediaStatus" class="select" onchange="mediaController.toggleEditRatingField()">
             <option value="in_progress" data-i18n="media.st.in_progress">В процессе</option>
-            <option value="planned" data-i18n="media.st.planned">В планах</option>
-            <option value="completed" data-i18n="modal.edit_media.completed_opt">Пройдено / Просмотрено</option>
-            <option value="dropped" data-i18n="media.st.dropped">Дропнуто</option>
+            <option value="planned" data-i18n="media.st.planned">В планах (Без оценки)</option>
+            <option value="completed" data-i18n="modal.edit_media.completed_opt">Оценено (в тир-лист)</option>
+            <option value="dropped" data-i18n="media.st.dropped">Не зашло (F)</option>
           </select>
         </div>
       </div>
@@ -166,6 +166,17 @@
       <div class="form-field">
         <label class="form-label" for="editMediaNote" data-i18n="modal.edit_media.note">Прогресс / Заметка</label>
         <textarea id="editMediaNote" class="textarea" data-i18n-placeholder="modal.edit_media.note_ph" placeholder="Например: 2 сезон, 45 серия"></textarea>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="editMediaImage" data-i18n="modal.edit_media.image">Картинка / постер (URL, файл или Ctrl+V)</label>
+        <div class="edit-media-image-row">
+          <img id="editMediaImagePreview" class="edit-media-image-thumb" alt="" hidden>
+          <input type="text" id="editMediaImage" class="input" style="flex:1;" data-i18n-placeholder="modal.edit_media.image_ph" placeholder="https://... или выберите файл / вставьте фото">
+          <button type="button" class="btn btn-sm" onclick="mediaController.openEditPosterSearch()" data-i18n="modal.edit_media.image_find">Найти</button>
+          <button type="button" class="btn btn-sm" onclick="mediaImages.pasteFromSystemClipboard('edit', false)" data-i18n="modal.poster.paste_short">Вставить</button>
+          <button type="button" class="btn btn-sm" onclick="mediaController.pickEditImage()" data-i18n="modal.edit_media.image_pick">Файл</button>
+          <button type="button" id="editMediaImageClearBtn" class="icon-btn" onclick="mediaController.clearEditImage()" data-i18n-title="modal.edit_media.image_clear" title="Убрать картинку" hidden>✕</button>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -196,8 +207,8 @@
     </div>
     <div class="modal-footer">
       <button type="button" class="btn" data-i18n="common.cancel" onclick="closeModal('rateMediaModal')">Отмена</button>
-      <button type="button" class="btn btn-danger" data-i18n="modal.rate.drop" onclick="mediaController.confirmCompleteMedia('dropped')">В дроп</button>
-      <button type="button" class="btn btn-primary" data-i18n="modal.rate.complete" onclick="mediaController.confirmCompleteMedia('completed')">Пройдено</button>
+      <button type="button" class="btn btn-danger" data-i18n="modal.rate.drop" onclick="mediaController.confirmCompleteMedia('dropped')">Не зашло (F)</button>
+      <button type="button" class="btn btn-primary" data-i18n="modal.rate.complete" onclick="mediaController.confirmCompleteMedia('completed')">В тир-лист</button>
     </div>
   </div>
 </div>
@@ -281,15 +292,21 @@
 <div class="modal-overlay" id="moveToMediaModal" onclick="if(event.target===this) closeModal('moveToMediaModal')">
   <div class="modal-box">
     <div class="modal-header">
-      <div class="modal-title" data-i18n="modal.move_media.title">Перенести в Медиа</div>
+      <div class="modal-title" data-i18n="modal.move_media.title">Перенести в Тир-листы</div>
       <button type="button" class="icon-btn" onclick="closeModal('moveToMediaModal')">✕</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="moveMediaTaskId">
       <div id="moveMediaTaskTitle" style="font-size:13.5px; font-weight:600; color:var(--text-main);">—</div>
-      <div class="form-field">
-        <label class="form-label" for="moveMediaNote" data-i18n="modal.move_media.note">Заметка (опционально)</label>
-        <input type="text" id="moveMediaNote" class="input" data-i18n-placeholder="modal.move_media.note_ph" placeholder="Например: по совету друга...">
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="moveMediaRating" data-i18n="modal.move_media.rating">Оценка 0–10 (опц.)</label>
+          <input type="number" step="0.1" min="0" max="10" id="moveMediaRating" class="input" data-i18n-placeholder="modal.move_media.rating_ph" placeholder="Пусто = в Актуальное">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="moveMediaNote" data-i18n="modal.move_media.note">Заметка (опционально)</label>
+          <input type="text" id="moveMediaNote" class="input" data-i18n-placeholder="modal.move_media.note_ph" placeholder="Например: по совету друга...">
+        </div>
       </div>
       <div class="form-field">
         <span class="form-label" data-i18n="modal.move_media.pick">Выберите категорию (перенесётся сразу)</span>
@@ -298,6 +315,218 @@
     </div>
     <div class="modal-footer">
       <button type="button" class="btn" data-i18n="common.cancel" onclick="closeModal('moveToMediaModal')">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- 8. Create / Edit Custom Tier List Modal -->
+<div class="modal-overlay" id="tierlistMetaModal" onclick="if(event.target===this) closeModal('tierlistMetaModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="tlMetaModalTitle" data-i18n="modal.tl.title_create">Новый тир-лист</div>
+      <button type="button" class="icon-btn" onclick="closeModal('tierlistMetaModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="tlMetaEditId">
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="tlMetaNameRu" data-i18n="modal.tl.name_ru">Название (RU)</label>
+          <input type="text" id="tlMetaNameRu" class="input" data-i18n-placeholder="modal.tl.name_ru_ph" placeholder="Например: Рестораны">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="tlMetaNameEn" data-i18n="modal.tl.name_en">Name (EN)</label>
+          <input type="text" id="tlMetaNameEn" class="input" data-i18n-placeholder="modal.tl.name_en_ph" placeholder="e.g. Restaurants">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-field">
+          <span class="form-label" data-i18n="modal.tl.icon">Иконка</span>
+          <input type="hidden" id="tlMetaIcon" value="star">
+          <div id="tlMetaIconPresets" class="tl-emoji-presets"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="tlMetaColor" data-i18n="modal.tl.color">Акцентный цвет</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="color" id="tlMetaColor" class="tl-color-picker" value="#6366F1">
+            <div id="tlMetaColorSwatches" class="tl-color-swatches"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="tlMetaVerbRu" data-i18n="modal.tl.verb_ru">Подпись в «Сейчас» (RU, опц.)</label>
+          <input type="text" id="tlMetaVerbRu" class="input" data-i18n-placeholder="modal.tl.verb_ru_ph" placeholder="Например: Смотрю">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="tlMetaVerbEn" data-i18n="modal.tl.verb_en">Now Sidebar Label (EN, opt.)</label>
+          <input type="text" id="tlMetaVerbEn" class="input" data-i18n-placeholder="modal.tl.verb_en_ph" placeholder="e.g. Watching">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" data-i18n="common.cancel" onclick="closeModal('tierlistMetaModal')">Отмена</button>
+      <button type="button" class="btn btn-primary" data-i18n="common.save" onclick="settingsTierlistController.saveMetaModal()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- 9. Import Shared Friend Tier List Modal -->
+<div class="modal-overlay" id="importSharedModal" onclick="if(event.target===this) closeModal('importSharedModal')">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <div class="modal-title" data-i18n="modal.import_tl.title">Импорт тир-листа друга</div>
+      <button type="button" class="icon-btn" onclick="closeModal('importSharedModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label class="form-label" for="importSharedAuthor" data-i18n="modal.import_tl.author">Автор / друг (опционально)</label>
+          <input type="text" id="importSharedAuthor" class="input" data-i18n-placeholder="modal.import_tl.author_ph" placeholder="Например: Макс">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="importSharedTarget" data-i18n="modal.import_tl.target">Сравнить с вашим тир-листом</label>
+          <select id="importSharedTarget" class="select"></select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="importSharedText" data-i18n="modal.import_tl.text">Текст Markdown-файла от друга</label>
+        <textarea id="importSharedText" class="textarea" style="min-height: 210px; font-family: var(--font-mono); font-size: 12px;" data-i18n-placeholder="modal.import_tl.text_ph" placeholder="Вставьте содержимое .md тир-листа сюда..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="settingsTierlistController.importFromFile(true)" data-i18n="settings.tl.import_file">📂 Загрузить .md</button>
+      <div style="flex:1;"></div>
+      <button type="button" class="btn" data-i18n="common.cancel" onclick="closeModal('importSharedModal')">Отмена</button>
+      <button type="button" class="btn btn-primary" data-i18n="modal.import_tl.submit" onclick="settingsTierlistController.submitImportText()">Импортировать</button>
+    </div>
+  </div>
+</div>
+
+<!-- 10. Link Shared Tier List Alias Modal -->
+<div class="modal-overlay" id="linkAliasModal" onclick="if(event.target===this) closeModal('linkAliasModal')">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" data-i18n="modal.alias.title">Связать с моим тир-листом</div>
+      <button type="button" class="icon-btn" onclick="closeModal('linkAliasModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="aliasSharedId">
+      <input type="hidden" id="aliasSharedTitle">
+      <div class="form-field">
+        <span class="form-label" data-i18n="modal.alias.friend_item">Позиция в листе друга</span>
+        <div id="aliasSharedDisplay" class="settings-storage-path" style="font-family:var(--font-body); font-weight:600;">—</div>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="aliasPersonalSearch" data-i18n="modal.alias.search">Найти у себя</label>
+        <input type="text" id="aliasPersonalSearch" class="input" data-i18n-placeholder="modal.alias.search_ph" placeholder="Фильтр по названию (например: Начало / Inception)..." oninput="tierlistCompareController.filterAliasOptions(this.value)">
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="aliasPersonalSelect" data-i18n="modal.alias.pick">Ваша позиция</label>
+        <select id="aliasPersonalSelect" class="select"></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" data-i18n="common.cancel" onclick="closeModal('linkAliasModal')">Отмена</button>
+      <button type="button" class="btn btn-primary" data-i18n="modal.alias.save" onclick="tierlistCompareController.submitAlias()">Связать</button>
+    </div>
+  </div>
+</div>
+
+<!-- 11. Voice & Text AI Assistant Modal -->
+<div class="modal-overlay" id="aiAssistantModal" onclick="if(event.target===this) aiController.close()">
+  <div class="modal-box ai-modal-box">
+    <div class="modal-header">
+      <div class="modal-title" style="display:flex; align-items:center; gap:8px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; color:var(--accent);">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" x2="12" y1="19" y2="22"/>
+        </svg>
+        <span data-i18n="modal.ai.title">Голосовой AI</span>
+        <span id="aiModalModelBadge" class="tag tag-muted" style="font-family:var(--font-mono); font-size:11px;">gemini-3.5-flash-lite</span>
+      </div>
+      <button type="button" class="icon-btn" onclick="aiController.close()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div id="aiSetupAlert" class="ai-setup-alert" hidden>
+        <span data-i18n="modal.ai.setup_hint">AI-помощник работает по желанию: вставьте бесплатный Gemini API-ключ из Google AI Studio в Настройках, чтобы включить голос и разбор команд.</span>
+        <button type="button" class="btn btn-sm btn-primary" onclick="aiController.goToSettings()" data-i18n="modal.ai.open_settings">Открыть настройки</button>
+      </div>
+
+      <div id="aiCaptureCard" class="ai-capture-card">
+        <button type="button" id="aiRecordBtn" class="ai-mic-btn" onclick="aiController.toggleRecording()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:15px; height:15px;">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" x2="12" y1="19" y2="22"/>
+          </svg>
+          <span id="aiRecordBtnLabel" data-i18n="modal.ai.mic_start">Диктовать (F9)</span>
+        </button>
+        <div class="ai-capture-info">
+          <div id="aiRecordTimer" class="ai-capture-timer">00:00 / 00:30</div>
+          <div id="aiRecordStatus" class="ai-capture-hint" data-i18n="modal.ai.hint_idle">Нажми F9 или кнопку микрофона и назови задачу, перенос или тир-лист</div>
+        </div>
+        <div id="aiEqBars" class="ai-eq-bars" aria-hidden="true">
+          <span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span>
+          <span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span><span class="ai-eq-bar"></span>
+        </div>
+      </div>
+
+      <div class="ai-capture-tools">
+        <select id="aiModalMicSelect" class="select ai-mic-select" data-i18n-aria="settings.ai.mic_label" aria-label="Микрофон для голосового ввода"></select>
+        <button type="button" id="aiVadToggleBtn" class="pill active ai-vad-chip" onclick="aiController.toggleVad()" data-i18n-title="modal.ai.vad_title" title="Автоматически завершать запись после паузы в речи" data-i18n="modal.ai.vad_on">⚡ Авто-стоп</button>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="aiCommandInput" data-i18n="modal.ai.input_label">Команда (распознанный текст или ручной ввод)</label>
+        <div class="ai-input-wrap">
+          <textarea id="aiCommandInput" class="textarea ai-command-input" data-i18n-placeholder="modal.ai.input_ph" placeholder="Например: «Перенеси аптеку на завтра 19:00» или «Добавь фильм Начало в планы»"></textarea>
+          <button type="button" id="aiRunTextBtn" class="btn btn-primary" onclick="aiController.analyzeTypedText()" data-i18n="modal.ai.parse_btn">Разобрать</button>
+        </div>
+      </div>
+
+      <div id="aiLoadingBox" class="ai-loading-box" hidden>
+        <div class="ai-spinner"></div>
+        <span id="aiLoadingText" data-i18n="modal.ai.loading_text">Анализирую команду и контекст Markday...</span>
+      </div>
+
+      <div id="aiResultBox"></div>
+    </div>
+
+    <div class="modal-footer ai-footer">
+      <span class="ai-footer-hint" data-i18n="modal.ai.footer_hint">F9 запись • Enter применить • Esc отмена</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" id="aiCancelBtn" class="btn" onclick="aiController.close()" data-i18n="common.cancel">Отмена</button>
+        <button type="button" id="aiConfirmBtn" class="btn btn-primary" onclick="aiController.confirm()" hidden>Применить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 12. Tier List Poster / Photo Picker Modal -->
+<div class="modal-overlay" id="posterSearchModal" onclick="if(event.target===this) closeModal('posterSearchModal')">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-header">
+      <div class="modal-title" id="posterSearchHeaderTitle">Подобрать постер</div>
+      <button type="button" class="icon-btn" onclick="closeModal('posterSearchModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="posterSearchCat">
+      <input type="hidden" id="posterSearchItemTitle">
+      <div class="poster-search-bar">
+        <input type="search" id="posterSearchInput" class="input" style="flex:1;" data-i18n-placeholder="modal.poster.search_ph" placeholder="Запрос (например: Elden Ring или Margot Robbie)..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); mediaImages.search(); }">
+        <button type="button" id="posterSearchGoBtn" class="btn btn-primary btn-sm" onclick="mediaImages.search()" data-i18n="modal.poster.search_btn">Найти</button>
+      </div>
+      <div id="posterSearchGrid" class="poster-search-grid"></div>
+      <div style="font-size:11.5px; color:var(--text-muted);" data-i18n="modal.poster.hint">Кликни по картинке для сохранения или вставь фото из буфера (Ctrl+V).</div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" id="posterSearchPasteBtn" class="btn" onclick="mediaImages.pasteFromSystemClipboard('poster', false)" data-i18n="modal.poster.paste_btn">Вставить (Ctrl+V)</button>
+      <button type="button" id="posterSearchPickFileBtn" class="btn" onclick="mediaImages.pickFromDisk()" data-i18n="modal.poster.pick_file">Выбрать файл с ПК</button>
+      <button type="button" class="btn" data-i18n="common.cancel" onclick="closeModal('posterSearchModal')">Отмена</button>
     </div>
   </div>
 </div>

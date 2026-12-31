@@ -80,9 +80,9 @@ class TasksBridge(BaseBridge):
         with self.lock:
             return tasks_crud.delete_task(task_id_or_title, raw_title)
 
-    def transfer_to_media(self, task_id_or_title: str, category: str = "movies", note: str = ""):
+    def transfer_to_media(self, task_id_or_title: str, category: str = "movies", note: str = "", rating=None):
         with self.lock:
-            return tasks_crud.transfer_to_media(task_id_or_title, category, note)
+            return tasks_crud.transfer_to_media(task_id_or_title, category, note, rating=rating)
 
     def clear_tasks_cache(self):
         with self.lock:

@@ -64,14 +64,20 @@ if not getattr(sys, "frozen", False):
         hasattr(sys, "base_prefix") and sys.base_prefix != sys.prefix
     )
     if not _in_venv:
-        is_w = "pythonw" in os.path.basename(sys.executable).lower()
-        py_name = "pythonw.exe" if is_w else "python.exe"
-        candidates = [
-            os.path.join(_base_dir, ".venv", "Scripts", py_name),
-            os.path.join(_base_dir, ".venv", "Scripts", "python.exe"),
-        ]
+        if sys.platform == "win32":
+            is_w = "pythonw" in os.path.basename(sys.executable).lower()
+            py_name = "pythonw.exe" if is_w else "python.exe"
+            candidates = [
+                os.path.join(_base_dir, ".venv", "Scripts", py_name),
+                os.path.join(_base_dir, ".venv", "Scripts", "python.exe"),
+            ]
+        else:
+            candidates = [
+                os.path.join(_base_dir, ".venv", "bin", "python3"),
+                os.path.join(_base_dir, ".venv", "bin", "python"),
+            ]
         for target_py in candidates:
-            if os.path.exists(target_py) and sys.executable.lower() != target_py.lower():
+            if os.path.exists(target_py) and os.path.normcase(sys.executable) != os.path.normcase(target_py):
                 sys.exit(subprocess.call([target_py] + sys.argv, cwd=_base_dir))
 
 import webview  # noqa: E402
@@ -79,6 +85,7 @@ import webview  # noqa: E402
 from core.app_bridge import AppBridge  # noqa: E402
 from core.onboarding_seed import ensure_onboarding_seed  # noqa: E402
 from core.web_builder import build_index_html  # noqa: E402
+from services.platform import apply_webview_zoom, get_primary_screen_size, get_webview_gui, get_window_icon_path  # noqa: E402
 from services.settings_service import get_settings  # noqa: E402
 from services.storage import BASE_DIR, RESOURCE_DIR  # noqa: E402
 from services.sync_runner import start_sync_daemon, stop_sync_daemon  # noqa: E402
@@ -378,8 +385,49 @@ def _apply_window_taskbar_identity(window) -> None:
                 pass
 
 
+def _allow_webview_microphone_permission(args) -> bool:
+    """Grants Microphone permission to Markday's local file:/// WebView2 origin for Web Audio capture."""
+    try:
+        kind = str(getattr(args, "PermissionKind", "") or "")
+        if "microphone" not in kind.lower():
+            return False
+        cur_state = getattr(args, "State", None)
+        state_cls = type(cur_state) if cur_state is not None else None
+        if state_cls is not None and hasattr(state_cls, "Allow"):
+            args.State = state_cls.Allow
+        else:
+            try:
+                from Microsoft.Web.WebView2.Core import CoreWebView2PermissionState
+                args.State = CoreWebView2PermissionState.Allow
+            except Exception:
+                args.State = "Allow"
+        args.Handled = True
+        return True
+    except Exception:
+        return False
+
+
+def _configure_core_webview2(core) -> bool:
+    ok = False
+    try:
+        if core and getattr(core, "Settings", None):
+            core.Settings.AreDefaultContextMenusEnabled = True
+            ok = True
+        if core and hasattr(core, "PermissionRequested"):
+            core_key = id(core)
+            if core_key not in _ctx_hooked_webviews:
+                def _on_perm(_sender, perm_args):
+                    _allow_webview_microphone_permission(perm_args)
+
+                core.PermissionRequested += _on_perm
+                _ctx_hooked_webviews.add(core_key)
+    except Exception:
+        pass
+    return ok
+
+
 def _enable_webview_context_menu(window) -> bool:
-    """Enables Edge WebView2 native Windows/browser text context menu while keeping debug=False."""
+    """Enables Edge WebView2 native context menus and local Microphone permissions while keeping debug=False."""
     try:
         native = getattr(window, "native", None)
         if not native:
@@ -394,17 +442,14 @@ def _enable_webview_context_menu(window) -> bool:
                 return
             core = getattr(wv, "CoreWebView2", None)
             if core and getattr(core, "Settings", None):
-                core.Settings.AreDefaultContextMenusEnabled = True
-                applied[0] = True
+                applied[0] = _configure_core_webview2(core)
                 return
 
             wv_key = id(wv)
             if wv_key not in _ctx_hooked_webviews:
                 def _on_ready(sender, _args):
                     try:
-                        c = getattr(sender, "CoreWebView2", None)
-                        if c and getattr(c, "Settings", None):
-                            c.Settings.AreDefaultContextMenusEnabled = True
+                        _configure_core_webview2(getattr(sender, "CoreWebView2", None))
                     except Exception:
                         pass
 
@@ -431,6 +476,7 @@ def _on_desktop_ready(window) -> None:
         _ensure_utf8_stdio()
     _apply_window_taskbar_identity(window)
     _enable_webview_context_menu(window)
+    apply_webview_zoom(window, get_settings().get("scale", "auto"))
 
 
 def main():
@@ -459,18 +505,13 @@ def main():
     bg_color = "#0B0D12" if cfg.get("theme") == "dark" else "#F5F6FA"
 
     width, height = 1360, 860
-    try:
-        import ctypes
-        sw = ctypes.windll.user32.GetSystemMetrics(0)
-        sh = ctypes.windll.user32.GetSystemMetrics(1)
-        if sw >= 2400:
-            width, height = 1640, 980
-        elif sw >= 1920:
-            width, height = 1440, 890
-        else:
-            width, height = min(1280, max(960, sw - 60)), min(800, max(620, sh - 80))
-    except Exception:
-        pass
+    sw, sh = get_primary_screen_size()
+    if sw >= 2400:
+        width, height = 1640, 980
+    elif sw >= 1920:
+        width, height = 1440, 890
+    elif sw > 0 and sh > 0:
+        width, height = min(1280, max(960, sw - 60)), min(800, max(620, sh - 80))
 
     api = AppBridge()
     web_path = os.path.join(RESOURCE_DIR, "web", "index.html")
@@ -500,15 +541,16 @@ def main():
 
     window.events.closing += on_closing
     window.events.shown += lambda: _on_desktop_ready(window)
-    window.events.loaded += lambda: _enable_webview_context_menu(window)
+    window.events.loaded += lambda: (_enable_webview_context_menu(window), apply_webview_zoom(window, get_settings().get("scale", "auto")))
     webview_profile = os.path.join(BASE_DIR, "data", "webview_profile")
 
-    icon_arg = APP_ICON_ICO if os.path.isfile(APP_ICON_ICO) else None
+    icon_arg = get_window_icon_path(RESOURCE_DIR)
+    gui_arg = get_webview_gui()
     try:
         webview.start(
             func=_on_desktop_ready,
             args=(window,),
-            gui="edgechromium",
+            gui=gui_arg,
             debug=False,
             http_server=False,
             private_mode=False,

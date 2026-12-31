@@ -15,21 +15,14 @@
         savedLang = navLang.indexOf('ru') === 0 ? 'ru' : 'en';
       }
       document.documentElement.lang = savedLang;
-      var savedScale = localStorage.getItem('life_os_ui_scale');
-      if (!savedScale || savedScale === 'auto') {
-        var w = window.innerWidth || 1280;
-        var h = window.innerHeight || 720;
-        var autoZ = (w >= 2100 && h >= 1100) ? 1.2 : ((w >= 1650 && h >= 900) ? 1.12 : ((w >= 1480 && h >= 820) ? 1.06 : 1.0));
-        document.documentElement.style.zoom = String(autoZ);
-      } else {
-        document.documentElement.style.zoom = savedScale;
-      }
+      localStorage.removeItem('life_os_ui_zoom_css');
     })();
   </script>
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/tabs_bundle.css">
+  <link rel="stylesheet" href="css/ai_assistant.css">
   <link rel="stylesheet" href="css/animations.css">
 </head>
 <body>
@@ -114,13 +107,10 @@
       <div class="nav-item nav-media" data-page="media">
         <span class="nav-icon-pill">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="20" height="20" x="2" y="2" rx="2.18"/>
-            <line x1="7" x2="7" y1="2" y2="22"/>
-            <line x1="17" x2="17" y1="2" y2="22"/>
-            <line x1="2" x2="22" y1="12" y2="12"/>
+            <path d="M3 6h18"/><path d="M3 12h14"/><path d="M3 18h10"/>
           </svg>
         </span>
-        <span class="nav-label" data-i18n="sidebar.nav.media">Медиа</span>
+        <span class="nav-label" data-i18n="sidebar.nav.media">Тир-листы</span>
         <span id="navMediaBadge" class="nav-badge" style="display: none;">0</span>
       </div>
 
@@ -133,6 +123,16 @@
         </svg>
         <span class="nav-label" data-i18n="sidebar.search">Поиск...</span>
         <span class="nav-shortcut">Ctrl+K</span>
+      </button>
+
+      <button type="button" class="nav-search-btn nav-ai-btn" id="sidebarAiBtn" onclick="aiController.open(true)" data-i18n-title="sidebar.ai_title" title="Голосовой и текстовый AI-помощник (F9)">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" x2="12" y1="19" y2="22"/>
+        </svg>
+        <span class="nav-label" id="sidebarAiLabel" data-i18n="sidebar.ai">AI Ассистент</span>
+        <span class="nav-shortcut nav-ai-key">F9</span>
       </button>
     </nav>
 
@@ -231,6 +231,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/api.js"></script>
   <script src="js/fx.js"></script>
+  <script src="js/tierlist_icons.js"></script>
   <script src="js/router.js"></script>
   <script src="js/hub.js"></script>
   <script src="js/calendar.js"></script>
@@ -238,9 +239,14 @@
   <script src="js/tasks_dnd.js"></script>
   <script src="js/tasks.js"></script>
   <script src="js/media_render.js"></script>
+  <script src="js/media_images.js"></script>
+  <script src="js/tierlist_compare.js"></script>
   <script src="js/media.js"></script>
   <script src="js/search.js"></script>
+  <script src="js/settings_tierlists.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/ai_audio.js"></script>
+  <script src="js/ai_assistant.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

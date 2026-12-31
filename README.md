@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/app_icon.svg" width="84" height="84" alt="Markday Icon" />
   <h1>Markday</h1>
-  <p><strong>Local-First Markdown Personal Hub (Life OS) — Focus Timer, Day-by-Day Tasks, Workload Calendar & Media Tracker</strong></p>
+  <p><strong>Local-First Markdown Personal Hub (Life OS) - Focus Timer, Day-by-Day Tasks, Workload Calendar, Visual Tier Lists & Voice AI</strong></p>
   <p>
     <img src="https://img.shields.io/badge/OS-Windows%2010%2F11%20(x64)-0078D6?style=flat-square" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/Data-100%25%20Markdown%20(Local--First)-6366F1?style=flat-square" alt="Markdown" />
@@ -16,24 +16,25 @@
 
 ---
 
-**Markday** is a fast, lightweight **local-first desktop productivity hub (Life OS) for Windows** that brings together daily focus execution, day-by-day task planning, workload heatmaps, and a personal media tracker (games, movies, TV series, anime, manga, and books) in one native window.
+**Markday** is a fast, lightweight **local-first desktop productivity hub for Windows** that brings together daily focus execution, day-by-day task planning, workload heatmaps, visual **Tier Lists** (games, movies, TV series, anime, manga, books, and custom lists), and an optional **Voice AI Assistant** in one native window.
 
-**Zero subscriptions. Zero accounts. Zero vendor lock-in.** All your tasks, completion history, and media backlog live in clean, human-readable Markdown (`.md`) files right inside your app folder — easy to read, back up, edit with AI assistants (Claude, Cursor, Antigravity), or pair with Obsidian.
+**Zero subscriptions. Zero accounts. Zero vendor lock-in.** All your tasks, completion history, and tier lists live in clean, human-readable Markdown (`.md`) files right inside your app folder - easy to read, back up, edit with AI assistants (Claude, Cursor, Antigravity), or pair with Obsidian.
 
 ### Why Markday?
-- **Own your data forever:** plain Markdown storage (`Personal/Tasks/*.md`, `Personal/Media/*.md`) backed by atomic writes and per-file locking.
+- **Own your data forever:** plain Markdown storage (`Personal/Tasks/*.md`, `Personal/TierLists/*.md`) backed by atomic writes, per-file locking, and local `.assets/*.webp` poster caching.
 - **Full EN / RU localization:** auto-detects your Windows OS language on first run, seeds interactive sample data in English or Russian, and lets you toggle `English / Русский` live in Settings.
-- **AI-friendly by design:** because every task and media record lives in clean `.md` files, any AI agent or editor can read and update your lists directly without proprietary APIs.
-- **Built-in interactive onboarding:** on first launch, Markday generates dated sample tasks, archive wins, and a `28%` in-progress book so you can explore every workflow in minutes.
-- **Tiny native footprint:** powered by Windows **Edge WebView2** (~18.6 MB installer instead of a heavy Electron bundle).
+- **AI-friendly by design:** use either the built-in **Voice AI Assistant (`F9`)** with your own Gemini / OpenAI-compatible key or connect external agents directly to the Markdown files / built-in MCP server.
+- **Built-in interactive onboarding:** on first launch, Markday generates dated sample tasks, archive wins, and a sample in-progress item so you can explore every workflow in minutes.
+- **Tiny native footprint:** powered by Windows **Edge WebView2** (~20 MB installer instead of a heavy Electron bundle).
 
 ### Key Features
 - **Today (Action & Tempo Hub):** adaptive Focus Cockpit with built-in Pomodoro timer, Today Plan with collapsible overdue triage, Completed Today feed (4-second `Undo`), and **Tempo Pulse** (7-day workload forecast + 12-week completion heatmap).
-- **Tasks & Archive:** strict day-by-day chronological grouping (`Overdue` → `Today` → `Tomorrow` → specific dates → `No Date`), 6 life spheres, bilingual smart quick input (`tomorrow 18:00 #study !2` or `завтра 18:00 #учёба !2`), **smooth custom pointer Drag-and-Drop** (cursor inertia, mouse-wheel scrolling, edge auto-scroll), subtasks, recurring schedules, and an Archive with on-time vs. late metrics.
+- **Tasks & Archive:** strict day-by-day chronological grouping (`Overdue` -> `Today` -> `Tomorrow` -> specific dates -> `No Date`), 6 life spheres, bilingual smart quick input (`tomorrow 18:00 #study !2` or `завтра 18:00 #учёба !2`), **smooth custom pointer Drag-and-Drop** (cursor inertia, mouse-wheel scrolling, edge auto-scroll), subtasks, recurring schedules, and an Archive with on-time vs. late metrics.
 - **Calendar:** weighted daily workload heatmap (`Month` / `Week`), Unscheduled & Overdue rail, and drag-and-drop rescheduling.
-- **Media Library & Sidebar «Now» Widget:** track games, movies, series, anime, manga, and books with `0–10` ratings, Tier List grouping, `🎲 Roulette` randomizer, and a persistent sidebar «Now» widget with 1-click progress editing and Drag-and-Drop.
+- **Visual Tier Lists & Sidebar «Now» Widget:** track games, movies, series, anime, manga, books, or create custom tier lists with `0-10` decimal ratings across a 5-tier board (`S: 9-10`, `A: 7-8.9`, `B: 5-6.9`, `C: 3-4.9`, `D: 0-2.9`, `Drop`), `Tiers` / `Grid` / `Active` views, date/alphabetical sorting, watch/read dates on rated items, built-in cover search (IMDb, Steam, Shikimori, MAL, TVMaze, iTunes, FantLab, Wikipedia) plus **`Ctrl+V` clipboard paste** and drag-and-drop posters, `🎲 Roulette`, and friend `.md` tier-list comparison with match scoring and alias linking.
+- **Voice AI Assistant (`F9`, optional):** dictate natural multi-step commands in Russian or English (*"Move vitamins checkup to tomorrow at 19:00 and add Dune 2 to Movies"*). Captures audio via Web Audio API with silence/noise normalization, shows a preview dialog with per-action confirmation before touching any files, and supports 1-click transactional `Undo`. Completely optional: works with a Gemini API key or any OpenAI-compatible endpoint; without a key, the rest of the app stays 100% offline.
 - **Cloud / Obsidian Sync & 1-Click Backup:** move your active data folder to **Google Drive**, **OneDrive**, **Yandex.Disk**, or an **Obsidian Vault** directly from Settings (safe auto-migration or linking existing files), and export a clean `.zip` snapshot of all `.md`/`.json` files in one click.
-- **Settings & Ergonomics:** Dark & Light themes, automatic fullscreen UI scaling (`Ctrl +` / `Ctrl -` / `Ctrl 0`), instant `Ctrl+K` global search, Windows System Tray with pre-deadline notifications, and optional **Todoist** two-way sync (token stored securely in Windows Credential Manager).
+- **Settings & Ergonomics:** Dark & Light themes, native WebView2 scaling (`Ctrl +` / `Ctrl -` / `Ctrl 0`), instant `Ctrl+K` global search, Windows System Tray with pre-deadline notifications, and optional **Todoist** two-way sync (secrets stored securely in Windows Credential Manager).
 
 ### Screenshots
 
@@ -51,16 +52,18 @@
 > **Windows SmartScreen note:** Because this project is unsigned open-source software without a commercial code-signing certificate, Windows SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, or build from source in two commands below.
 
 ### Keyboard Shortcuts
-- `Ctrl + K` — global quick search across tasks, archive, and media
-- `Alt + 1..5` — switch tabs (`Today`, `Calendar`, `Tasks`, `Media`, `Settings`)
-- `N` — focus the quick-add input on the active tab
-- `Ctrl +` / `Ctrl -` / `Ctrl 0` — zoom in / zoom out / reset UI scale to `Auto`
+- `F9` - toggle Voice AI Assistant recording
+- `Ctrl + K` - global quick search across tasks, archive, and tier lists
+- `Ctrl + V` - paste a cover image from clipboard onto a hovered tier-list card or inside the Edit modal
+- `Alt + 1..5` - switch tabs (`Today`, `Calendar`, `Tasks`, `Tier Lists`, `Settings`)
+- `N` - focus the quick-add input on the active tab
+- `Ctrl +` / `Ctrl -` / `Ctrl 0` - zoom in / zoom out / reset UI scale to `Auto`
 
 ### AI & MCP Integration (Claude Desktop / Cursor / Antigravity)
-Markday ships with a built-in zero-dependency stdio **Model Context Protocol (MCP)** server (`mcp_server.py` / `MarkdayMCP.exe`) so your AI assistant can safely read and manage your Markdown tasks, archive, and media using file locks:
+Markday ships with a built-in zero-dependency stdio **Model Context Protocol (MCP)** server (`mcp_server.py` / `MarkdayMCP.exe`) so your AI assistant can safely read and manage your Markdown tasks, archive, and tier lists using file locks:
 
-- **Tools (`13`):** `get_today_summary`, `list_tasks`, `add_task`, `edit_task`, `add_subtask`, `toggle_subtask`, `complete_task`, `reschedule_task`, `list_media`, `add_media`, `update_media_progress`, `search_markday`, `get_storage_info`.
-- **Resources (`4`):** `markday://tasks`, `markday://archive`, `markday://media`, `markday://media_archive` (`text/markdown`).
+- **Tools (`17`):** `get_today_summary`, `list_tasks`, `add_task`, `complete_task`, `edit_task`, `add_subtask`, `toggle_subtask`, `reschedule_task`, `list_media`, `add_media`, `update_media_progress`, `list_tierlists`, `create_tierlist`, `compare_shared_tierlist`, `match_tierlist_aliases`, `search_markday`, `get_storage_info`.
+- **Resources (`5`):** `markday://tasks`, `markday://archive`, `markday://tierlists`, `markday://media`, `markday://media_archive` (`text/markdown`).
 
 Open **Settings → AI & MCP Integration** inside Markday and click **Copy Config** to grab the exact ready-to-paste `mcpServers` JSON for your environment, for example:
 

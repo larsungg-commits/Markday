@@ -3,10 +3,11 @@ MCP Tools & Resources Adapter for Markday (core/mcp_tools.py).
 Exposes Single-Source-of-Truth Markdown tasks, archive, media, search,
 and storage info to external MCP clients (Claude Desktop, Cursor, Antigravity).
 """
+import json
 import os
 from typing import Any
 
-from core import media_store
+from core import media_store, tierlist_store
 from core.bridges.hub_bridge import HubBridge
 from core.bridges.search_bridge import SearchBridge
 from core.bridges.tasks import crud as tasks_crud, time_blocking
@@ -143,11 +144,14 @@ TOOLS = [
     },
     {
         "name": "list_media",
-        "description": "List items from media.md and media_archive.md with optional category and status filters.",
+        "description": "List items from Markday Tier Lists (Personal/TierLists/*.md) with optional tier list category and status filters.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "category": {"type": "string", "enum": ["all", *MEDIA_CATEGORIES, "series"]},
+                "category": {
+                    "type": "string",
+                    "description": "Tier list ID, RU/EN name, alias (built-ins: games, movies, tv_series/series, anime, manga, books, or any custom tier list), or 'all'.",
+                },
                 "status": {"type": "string", "enum": ["planned", "in_progress", "completed", "dropped"]},
             },
             "additionalProperties": False,
@@ -155,11 +159,14 @@ TOOLS = [
     },
     {
         "name": "add_media",
-        "description": "Add a game, movie, series, anime, manga, or book to Markday Media Library.",
+        "description": "Add an entry to any built-in or custom Markday Tier List (games, movies, series, anime, manga, books, restaurants, dishes, etc.).",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "category": {"type": "string", "enum": [*MEDIA_CATEGORIES, "series"]},
+                "category": {
+                    "type": "string",
+                    "description": "Tier list ID, slug, or RU/EN name (built-ins or any custom tier list created via create_tierlist).",
+                },
                 "title": {"type": "string"},
                 "status": {"type": "string", "enum": ["planned", "in_progress", "completed", "dropped"]},
                 "rating": {"type": "number", "minimum": 0, "maximum": 10},
@@ -171,17 +178,74 @@ TOOLS = [
     },
     {
         "name": "update_media_progress",
-        "description": "Update note/progress, status, or rating of an existing media item.",
+        "description": "Update note/progress, status, or rating (0-10) of an existing item in any Markday Tier List.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "category": {"type": "string", "enum": [*MEDIA_CATEGORIES, "series"]},
+                "category": {
+                    "type": "string",
+                    "description": "Tier list ID, slug, or RU/EN name.",
+                },
                 "title": {"type": "string"},
                 "note": {"type": "string"},
                 "status": {"type": "string", "enum": ["planned", "in_progress", "completed", "dropped"]},
                 "rating": {"type": "number", "minimum": 0, "maximum": 10},
             },
             "required": ["category", "title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_tierlists",
+        "description": "List all personal and friend-shared Markday Tier Lists with item counts, icons, colors, and Markdown file paths.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "create_tierlist",
+        "description": "Create a new custom Markday Tier List stored as Personal/TierLists/<slug>.md (usable with add_media / list_media).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name_ru": {"type": "string", "description": "Display name in Russian (e.g. 'Рестораны')."},
+                "name_en": {"type": "string", "description": "Display name in English (e.g. 'Restaurants')."},
+                "icon": {"type": "string", "description": "Lucide icon key (default: 'star')."},
+                "emoji": {"type": "string", "description": "Single emoji badge (default: '⭐')."},
+                "color": {"type": "string", "description": "Hex accent color (e.g. '#F59E0B')."},
+                "verb_ru": {"type": "string", "description": "In-progress status label in Russian (default: 'В процессе')."},
+                "verb_en": {"type": "string", "description": "In-progress status label in English (default: 'In Progress')."},
+                "single_ru": {"type": "string", "description": "Singular noun in Russian (optional)."},
+                "single_en": {"type": "string", "description": "Singular noun in English (optional)."},
+            },
+            "required": ["name_ru"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "compare_shared_tierlist",
+        "description": "Compare a friend-shared tier list in TierLists/Shared/ against the user's matching personal tier list.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "shared_id": {"type": "string", "description": "ID/filename stem of the shared tier list (from list_tierlists)."},
+            },
+            "required": ["shared_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "match_tierlist_aliases",
+        "description": "Link mismatched item titles between a friend-shared tier list and personal tier list titles for cross-language RU/EN matching.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "shared_id": {"type": "string", "description": "ID of the shared tier list."},
+                "aliases": {
+                    "type": "object",
+                    "description": "Map of {shared_title: personal_title} pairs.",
+                    "additionalProperties": {"type": "string"},
+                },
+            },
+            "required": ["shared_id", "aliases"],
             "additionalProperties": False,
         },
     },
@@ -207,8 +271,9 @@ TOOLS = [
 _RESOURCES = [
     ("markday://tasks", "Markday Active Tasks", "Active Markdown tasks file (tasks.md)", "tasks_md"),
     ("markday://archive", "Markday Tasks Archive", "Completed Markdown tasks archive (archive.md)", "archive_md"),
-    ("markday://media", "Markday Active Media", "Active Markdown media tracker (media.md)", "media_md"),
-    ("markday://media_archive", "Markday Media Archive", "Completed/dropped Markdown media archive (media_archive.md)", "media_archive_md"),
+    ("markday://tierlists", "Markday Tier Lists Index", "Metadata and counts for all personal and shared tier lists", "__tierlists__"),
+    ("markday://media", "Markday Active Tier List Items", "Aggregated planned & in-progress items across all Tier Lists", "media_md"),
+    ("markday://media_archive", "Markday Tier Lists Archive", "Aggregated completed & dropped items with 0-10 ratings", "media_archive_md"),
 ]
 
 
@@ -220,12 +285,10 @@ def _normalize_sphere(sphere: str | None) -> str:
 
 
 def _normalize_media_category(category: str | None) -> str:
-    raw = str(category or "").strip().lower()
-    if raw in ("", "all"):
+    raw = str(category or "").strip()
+    if not raw or raw.lower() == "all":
         return "all"
-    if raw == "series":
-        raw = "tv_series"
-    return media_store.normalize_category(raw)
+    return tierlist_store.resolve_tierlist_id(raw, default="") or raw
 
 
 def _match_task_bucket(task: dict, bucket: str) -> bool:
@@ -437,7 +500,12 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | None) -> tuple[dict[str
             return res, res.get("status") != "ok"
 
         if name == "list_media":
-            cat = _normalize_media_category(args.get("category"))
+            cat_raw = str(args.get("category") or "").strip()
+            cat = _normalize_media_category(cat_raw)
+            if cat != "all":
+                known_ids = {tl["id"] for tl in tierlist_store.list_tierlists(include_counts=False)}
+                if cat not in known_ids:
+                    return {"status": "error", "message": f"Unknown tier list category: {cat_raw}"}, True
             status_filter = str(args.get("status") or "").strip().lower()
             raw = media_store.get_media_items(cat)
             items = [it for grp in raw.values() for it in grp] if isinstance(raw, dict) else list(raw)
@@ -500,29 +568,107 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | None) -> tuple[dict[str
                 "paths": cfg.get("paths", {}),
             }, False
 
+        if name == "list_tierlists":
+            lists = tierlist_store.list_tierlists(include_counts=True)
+            shared = tierlist_store.list_shared_tierlists()
+            return {
+                "tierlists": lists,
+                "shared": shared,
+                "count": len(lists),
+                "shared_count": len(shared),
+            }, False
+
+        if name == "create_tierlist":
+            res = tierlist_store.create_tierlist(
+                name_ru=str(args.get("name_ru") or ""),
+                name_en=str(args.get("name_en") or ""),
+                icon=str(args.get("icon") or "star"),
+                emoji=str(args.get("emoji") or "⭐"),
+                color=str(args.get("color") or "#6366F1"),
+                verb_ru=str(args.get("verb_ru") or "В процессе"),
+                verb_en=str(args.get("verb_en") or "In Progress"),
+                single_ru=str(args.get("single_ru") or ""),
+                single_en=str(args.get("single_en") or ""),
+            )
+            return res, res.get("status") != "ok"
+
+        if name == "compare_shared_tierlist":
+            shared_id = str(args.get("shared_id") or "").strip()
+            if not shared_id:
+                return {"status": "error", "message": "shared_id is required"}, True
+            res = tierlist_store.get_shared_comparison(shared_id)
+            return res, res.get("status") != "ok"
+
+        if name == "match_tierlist_aliases":
+            shared_id = str(args.get("shared_id") or "").strip()
+            aliases = args.get("aliases")
+            if not shared_id or not isinstance(aliases, dict) or not aliases:
+                return {"status": "error", "message": "shared_id and non-empty aliases map are required"}, True
+            res = tierlist_store.link_shared_aliases(shared_id, aliases)
+            return res, res.get("status") != "ok"
+
         return {"status": "error", "message": f"Unknown tool: {name}"}, True
     except Exception as e:
         return {"status": "error", "message": str(e)}, True
 
 
 def list_resources() -> list[dict[str, str]]:
-    """Lists readable Markday Markdown resources."""
-    return [
+    """Lists readable Markday Markdown resources (tasks, archive, and dynamic Tier Lists)."""
+    resources = [
         {"uri": uri, "name": name, "description": desc, "mimeType": "text/markdown"}
         for uri, name, desc, _ in _RESOURCES
     ]
+    for tl in tierlist_store.list_tierlists(include_counts=True):
+        resources.append({
+            "uri": f"markday://tierlist/{tl['id']}",
+            "name": f"{tl.get('emoji', '⭐')} {tl.get('name_ru', tl['id'])}",
+            "description": f"{tl.get('name_en', tl['id'])} Tier List ({tl.get('count', 0)} items, {tl['id']}.md)",
+            "mimeType": "text/markdown",
+        })
+    return resources
 
 
 def read_resource(uri: str) -> dict[str, str]:
     """Reads a Markday Markdown resource by URI."""
     cfg = settings_service.get_settings()
     paths = cfg.get("paths", {})
+    if uri == "markday://tierlists":
+        payload = {
+            "tierlists": tierlist_store.list_tierlists(include_counts=True),
+            "shared": tierlist_store.list_shared_tierlists(),
+        }
+        return {"uri": uri, "mimeType": "application/json", "text": json.dumps(payload, ensure_ascii=False, indent=2)}
+
+    if uri.startswith("markday://tierlist/"):
+        tl_id = uri.split("markday://tierlist/", 1)[1].strip()
+        resolved = tierlist_store.resolve_tierlist_id(tl_id, default="")
+        for tl in tierlist_store.list_tierlists(include_counts=False):
+            if tl["id"] == resolved:
+                fp = tl.get("filepath", "")
+                if fp and os.path.isfile(fp):
+                    with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                        return {"uri": uri, "mimeType": "text/markdown", "text": f.read()}
+                return {"uri": uri, "mimeType": "text/markdown", "text": f"# {tl.get('emoji', '⭐')} {tl.get('name_ru', tl['id'])}\n"}
+        raise KeyError(f"Unknown tier list resource URI: {uri}")
+
     for res_uri, _, _, path_key in _RESOURCES:
         if res_uri == uri:
             file_path = paths.get(path_key, "")
-            text = ""
             if file_path and os.path.isfile(file_path):
                 with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-                    text = f.read()
-            return {"uri": uri, "mimeType": "text/markdown", "text": text}
+                    return {"uri": uri, "mimeType": "text/markdown", "text": f.read()}
+            if uri == "markday://media":
+                active = [it for it in tierlist_store.load_all_items() if it["status"] in ("in_progress", "planned")]
+                lines = ["# Active Tier List Items\n\n| Title | Tier List | Status | Note | Added |\n| :--- | :--- | :--- | :--- | :--- |\n"]
+                for it in active:
+                    lines.append(f"| {it['title']} | {it.get('tierlist_id', it['category'])} | {it['status']} | {it.get('note', '')} | {it.get('added_date', '')} |\n")
+                return {"uri": uri, "mimeType": "text/markdown", "text": "".join(lines)}
+            if uri == "markday://media_archive":
+                archived = [it for it in tierlist_store.load_all_items() if it["status"] in ("completed", "dropped")]
+                lines = ["# Archived Tier List Items\n\n| Title | Tier List | Status | Rating | Date | Note |\n| :--- | :--- | :--- | :---: | :--- | :--- |\n"]
+                for it in archived:
+                    r = tierlist_store.format_rating(it.get("rating"))
+                    lines.append(f"| {it['title']} | {it.get('tierlist_id', it['category'])} | {it['status']} | {r} | {it.get('added_date', '')} | {it.get('note', '')} |\n")
+                return {"uri": uri, "mimeType": "text/markdown", "text": "".join(lines)}
+            return {"uri": uri, "mimeType": "text/markdown", "text": ""}
     raise KeyError(f"Unknown resource URI: {uri}")

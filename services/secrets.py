@@ -1,4 +1,7 @@
-"""Secure secrets management using keyring / win32cred with config.json fallback."""
+"""Secure secrets management using keyring / Windows Credential Manager / macOS Keychain with config fallback."""
+import sys
+
+from services.platform._posix import delete_darwin_keychain, read_darwin_keychain, write_darwin_keychain
 from services.storage import get_config, save_config
 
 _SERVICE_NAME = "Markday"
@@ -23,10 +26,15 @@ def _read_win32cred(key: str) -> str:
     if not _HAS_WIN32CRED:
         return ""
     for svc in (_SERVICE_NAME, *_LEGACY_SERVICE_NAMES):
-        for target in (svc, f"{svc}:{key}"):
+        for target in (f"{svc}:{key}", svc):
             try:
                 cred = _win32cred.CredRead(target, _win32cred.CRED_TYPE_GENERIC, 0)
-                if cred.get("UserName") in (key, "", None) or target.endswith(f":{key}"):
+                is_scoped = target.endswith(f":{key}")
+                username = cred.get("UserName")
+                matches_legacy = username == key or (
+                    key == "todoist_api_token" and username in ("", None)
+                )
+                if is_scoped or matches_legacy:
                     blob = cred.get("CredentialBlob") or b""
                     val = blob.decode("utf-16-le", errors="ignore").rstrip("\x00")
                     if val:
@@ -43,7 +51,7 @@ def _write_win32cred(key: str, value: str) -> bool:
         _win32cred.CredWrite(
             {
                 "Type": _win32cred.CRED_TYPE_GENERIC,
-                "TargetName": _SERVICE_NAME,
+                "TargetName": f"{_SERVICE_NAME}:{key}",
                 "UserName": key,
                 "CredentialBlob": value,
                 "Persist": _win32cred.CRED_PERSIST_LOCAL_MACHINE,
@@ -70,6 +78,11 @@ def get_secret(key: str, fallback: str = "") -> str:
     if val:
         return val
 
+    if sys.platform == "darwin":
+        val = read_darwin_keychain((_SERVICE_NAME, *_LEGACY_SERVICE_NAMES), key)
+        if val:
+            return val
+
     cfg = get_config()
     value = cfg.get(key, "")
     if not value and key == "todoist_api_token":
@@ -89,6 +102,8 @@ def set_secret(key: str, value: str) -> bool:
 
     if not stored_secure:
         stored_secure = _write_win32cred(key, value)
+    if not stored_secure and sys.platform == "darwin":
+        stored_secure = write_darwin_keychain(_SERVICE_NAME, key, value)
 
     if stored_secure:
         cfg = get_config()
@@ -118,11 +133,17 @@ def delete_secret(key: str) -> bool:
 
     if _HAS_WIN32CRED:
         for svc in (_SERVICE_NAME, *_LEGACY_SERVICE_NAMES):
-            for target in (svc, f"{svc}:{key}"):
+            targets = [f"{svc}:{key}"]
+            if key == "todoist_api_token":
+                targets.append(svc)
+            for target in targets:
                 try:
                     _win32cred.CredDelete(target, _win32cred.CRED_TYPE_GENERIC, 0)
                 except Exception:
                     pass
+
+    if sys.platform == "darwin":
+        delete_darwin_keychain((_SERVICE_NAME, *_LEGACY_SERVICE_NAMES), key)
 
     cfg = get_config()
     changed = False
@@ -138,3 +159,8 @@ def delete_secret(key: str) -> bool:
 def get_todoist_token() -> str:
     """Returns configured Todoist API token."""
     return get_secret("todoist_api_token")
+
+
+def get_gemini_api_key() -> str:
+    """Returns configured Gemini API key."""
+    return get_secret("gemini_api_key")

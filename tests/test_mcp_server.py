@@ -11,7 +11,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import mcp_server  # noqa: E402
-from core import mcp_tools, media_store  # noqa: E402
+from core import mcp_tools, media_store, tierlist_store  # noqa: E402
 from core.onboarding_seed import ensure_onboarding_seed  # noqa: E402
 from core.tasks_modules import storage as tasks_storage  # noqa: E402
 from services import settings_service, storage as cfg_storage  # noqa: E402
@@ -33,6 +33,7 @@ class TestMcpServerAndTools(unittest.TestCase):
             try:
                 mcp_server.configure_base_dir(tmpdir)
                 tasks_storage.invalidate_tasks_file_cache(reset_config=True)
+                tierlist_store.invalidate_tierlist_cache(reset_config=True)
                 media_store.invalidate_media_cache(reset_config=True)
 
                 # Protocol handshake & metadata
@@ -58,16 +59,22 @@ class TestMcpServerAndTools(unittest.TestCase):
 
                 tools_resp = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
                 tool_names = [t["name"] for t in tools_resp["result"]["tools"]]
-                self.assertEqual(len(tool_names), 13)
+                self.assertEqual(len(tool_names), 17)
                 self.assertIn("get_today_summary", tool_names)
                 self.assertIn("edit_task", tool_names)
                 self.assertIn("add_subtask", tool_names)
                 self.assertIn("toggle_subtask", tool_names)
+                self.assertIn("list_tierlists", tool_names)
+                self.assertIn("create_tierlist", tool_names)
+                self.assertIn("compare_shared_tierlist", tool_names)
+                self.assertIn("match_tierlist_aliases", tool_names)
                 self.assertIn("search_markday", tool_names)
 
                 res_list = mcp_server.handle_jsonrpc_message({"jsonrpc": "2.0", "id": 5, "method": "resources/list"})
                 uris = [r["uri"] for r in res_list["result"]["resources"]]
                 self.assertIn("markday://tasks", uris)
+                self.assertIn("markday://tierlists", uris)
+                self.assertIn("markday://tierlist/games", uris)
                 res_read = mcp_server.handle_jsonrpc_message({
                     "jsonrpc": "2.0",
                     "id": 6,
@@ -76,6 +83,13 @@ class TestMcpServerAndTools(unittest.TestCase):
                 })
                 self.assertEqual(res_read["result"]["contents"][0]["mimeType"], "text/markdown")
                 self.assertIn("Markday", res_read["result"]["contents"][0]["text"])
+                tl_res = mcp_server.handle_jsonrpc_message({
+                    "jsonrpc": "2.0",
+                    "id": 601,
+                    "method": "resources/read",
+                    "params": {"uri": "markday://tierlist/games"},
+                })
+                self.assertIn("Игры", tl_res["result"]["contents"][0]["text"])
 
                 # Add task with EN sphere alias -> stored under canonical Работа
                 add_call = mcp_server.handle_jsonrpc_message({
@@ -166,6 +180,42 @@ class TestMcpServerAndTools(unittest.TestCase):
                 self.assertFalse(is_err)
                 self.assertTrue(any(m["title"] == "Severance" and m["note"] == "S2E4" for m in m_list["items"]))
 
+                # Custom Tier Lists + friend comparison + MCP alias linking
+                ctl, is_err = mcp_tools.dispatch_tool(
+                    "create_tierlist",
+                    {"name_ru": "Рестораны", "name_en": "Restaurants", "emoji": "🍽️"},
+                )
+                self.assertFalse(is_err)
+                self.assertEqual(ctl["tierlist"]["id"], "restaurants")
+
+                cm_add, is_err = mcp_tools.dispatch_tool(
+                    "add_media",
+                    {"category": "Рестораны", "title": "Osteria Mario", "rating": 9.2, "status": "completed"},
+                )
+                self.assertFalse(is_err)
+                ltl, is_err = mcp_tools.dispatch_tool("list_tierlists", {})
+                self.assertFalse(is_err)
+                self.assertTrue(any(t["id"] == "restaurants" and t["count"] == 1 for t in ltl["tierlists"]))
+
+                imp = tierlist_store.import_shared_tierlist(
+                    "# 🎬 Movies\n## 🏆 Архив\n| Название | Статус | Оценка | Дата | Заметка |\n| :--- | :--- | :---: | :--- | :--- |\n| Dream Thieves | Пройдено | 8.5 | 2026-12-01 | Great |\n",
+                    author="Sam",
+                    target_id="movies",
+                )
+                self.assertEqual(imp["status"], "ok")
+                shared_id = imp["shared"]["id"]
+                cmp_res, is_err = mcp_tools.dispatch_tool("compare_shared_tierlist", {"shared_id": shared_id})
+                self.assertFalse(is_err)
+                self.assertEqual(cmp_res["stats"]["matched"], 0)
+                lnk_res, is_err = mcp_tools.dispatch_tool(
+                    "match_tierlist_aliases",
+                    {"shared_id": shared_id, "aliases": {"Dream Thieves": "Inception"}},
+                )
+                self.assertFalse(is_err)
+                cmp2, is_err = mcp_tools.dispatch_tool("compare_shared_tierlist", {"shared_id": shared_id})
+                self.assertFalse(is_err)
+                self.assertEqual(cmp2["stats"]["matched"], 1)
+
                 # Today summary, Search & Storage info
                 summary, is_err = mcp_tools.dispatch_tool("get_today_summary", {})
                 self.assertFalse(is_err)
@@ -195,6 +245,7 @@ class TestMcpServerAndTools(unittest.TestCase):
                 media_store.MEDIA_DIR = orig_media_dir
                 media_store.MEDIA_ACTIVE_FILE = orig_media_active
                 media_store.MEDIA_ARCHIVE_FILE = orig_media_arch
+                tierlist_store.invalidate_tierlist_cache(reset_config=True)
                 media_store.invalidate_media_cache(reset_config=True)
 
     def test_stdio_subprocess_clean_jsonrpc_stream(self):
@@ -222,7 +273,7 @@ class TestMcpServerAndTools(unittest.TestCase):
             frames = [json.loads(ln) for ln in out_lines]
             self.assertEqual(frames[0]["id"], 1)
             self.assertEqual(frames[1]["id"], 2)
-            self.assertEqual(len(frames[1]["result"]["tools"]), 13)
+            self.assertEqual(len(frames[1]["result"]["tools"]), 17)
             self.assertEqual(frames[2]["id"], 3)
             self.assertFalse(frames[2]["result"]["isError"])
             payload = json.loads(frames[2]["result"]["content"][0]["text"])

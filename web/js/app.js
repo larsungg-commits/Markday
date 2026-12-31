@@ -7,10 +7,11 @@ const appController = (() => {
   let lastSigCheckAt = 0;
   let inlineSidebarMediaIdx = null;
   let currentScaleMode = localStorage.getItem('life_os_ui_scale') || 'auto';
+  let activeZoomFactor = 1.0;
   let scaleResizeTimer = null;
   const SCALE_STEPS = [0.9, 1.0, 1.08, 1.15, 1.22, 1.3];
 
-  function applyScale(mode = 'auto') {
+  async function applyScale(mode = 'auto') {
     let raw = String(mode || 'auto').trim().toLowerCase();
     let eff = 1.0;
     if (raw === 'auto' || !raw) {
@@ -28,20 +29,29 @@ const appController = (() => {
     }
     currentScaleMode = raw;
     localStorage.setItem('life_os_ui_scale', raw);
-    document.documentElement.style.zoom = String(eff);
+    document.documentElement.style.zoom = '';
+    try {
+      const res = await pyApi.call('set_ui_zoom', raw);
+      if (res && res.applied) {
+        activeZoomFactor = Number(res.scale || eff) || 1.0;
+        if (document.body) document.body.style.zoom = '';
+        return activeZoomFactor;
+      }
+    } catch {}
+    activeZoomFactor = eff;
     return eff;
   }
 
-  function stepScale(dir) {
+  async function stepScale(dir) {
     if (dir === 0) {
-      const eff = applyScale('auto');
+      const eff = await applyScale('auto');
       pyApi.call('save_settings', { scale: 'auto' });
       const sel = document.getElementById('cfgScale');
       if (sel) sel.value = 'auto';
       showToast(i18n.t('sidebar.scale.auto', { pct: Math.round(eff * 100) }), 'info');
       return;
     }
-    const cur = getUiZoom();
+    const cur = activeZoomFactor || getUiZoom();
     let next = cur;
     if (dir > 0) {
       next = SCALE_STEPS.find((s) => s > cur + 0.015) ?? SCALE_STEPS[SCALE_STEPS.length - 1];
@@ -49,11 +59,11 @@ const appController = (() => {
       const lower = SCALE_STEPS.filter((s) => s < cur - 0.015);
       next = lower.length ? lower[lower.length - 1] : SCALE_STEPS[0];
     }
-    applyScale(String(next));
+    const appliedEff = await applyScale(String(next));
     pyApi.call('save_settings', { scale: String(next) });
     const sel = document.getElementById('cfgScale');
     if (sel) sel.value = String(next);
-    showToast(i18n.t('sidebar.scale.pct', { pct: Math.round(next * 100) }), 'info');
+    showToast(i18n.t('sidebar.scale.pct', { pct: Math.round(appliedEff * 100) }), 'info');
   }
 
   function applyLanguageLocal(lang) {
@@ -185,19 +195,22 @@ const appController = (() => {
       return;
     }
 
-    const cats = window.MEDIA_CATEGORIES || [];
+    const cats = window.mediaController?.getCategories?.() || window.MEDIA_CATEGORIES || [];
     container.innerHTML = list.map((m, idx) => {
-      const meta = cats.find((c) => c.key === m.category) || { color: '#6366F1', svg: '' };
+      const meta = cats.find((c) => c.key === m.category) || { color: m.color || '#6366F1', svg: '', emoji: m.emoji || '⭐' };
       const verb = i18n.mediaCatVerb(m.category);
       const isEditing = inlineSidebarMediaIdx === idx;
       const noteHtml = isEditing
         ? `<input type="text" class="sb-now-inline-input" data-sb-media-idx="${idx}" value="${escapeHtml(m.note || '')}" placeholder="${escapeHtml(i18n.t('sidebar.now.inline_placeholder'))}">`
         : `<div class="sb-now-note" data-action="sb-media-inline" data-idx="${idx}" title="${escapeHtml(i18n.t('sidebar.now.inline_title'))}">${m.note ? escapeHtml(m.note) : escapeHtml(i18n.t('sidebar.now.add_progress'))}</div>`;
+      const iconHtml = meta.svg
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:10px; height:10px;">${meta.svg}</svg>`
+        : (window.tierlistIcons ? window.tierlistIcons.renderSvg(meta, 10, meta.color || '#6366F1') : `<span style="font-size:10px; line-height:1;">${escapeHtml(meta.emoji || '⭐')}</span>`);
       return `
         <div class="sb-now-item">
           <div class="sb-now-item-top">
-            <span class="sb-now-verb" style="color:${meta.color}; background:rgba(99,102,241,0.12);">
-              ${meta.svg ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:10px; height:10px;">${meta.svg}</svg>` : ''}
+            <span class="sb-now-verb" style="color:${escapeHtml(meta.color || '#6366F1')}; background:rgba(99,102,241,0.12);">
+              ${iconHtml}
               <span>${escapeHtml(verb)}</span>
             </span>
             <div class="sb-now-actions">
@@ -404,14 +417,31 @@ const appController = (() => {
           return;
         }
       }
+      if (ev.key === 'F9') {
+        ev.preventDefault();
+        window.aiController?.handleHotkey();
+        return;
+      }
       if ((ev.ctrlKey || ev.metaKey) && ev.code === 'KeyK') {
         ev.preventDefault();
         searchController.open();
         return;
       }
       if (ev.key === 'Escape') {
+        if (window.aiController?.isModalOpen?.()) {
+          window.aiController.close();
+        }
         document.querySelectorAll('.modal-overlay.open').forEach((m) => m.classList.remove('open'));
         return;
+      }
+      if (ev.key === 'Enter' && window.aiController?.isModalOpen?.()) {
+        const ae = document.activeElement;
+        const tag = (ae?.tagName || '').toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && tag !== 'BUTTON' && !ae?.isContentEditable) {
+          ev.preventDefault();
+          window.aiController.handleEnterKey();
+          return;
+        }
       }
       if (ev.altKey && !ev.ctrlKey && !ev.metaKey && TAB_BY_DIGIT[ev.code]) {
         ev.preventDefault();
@@ -496,13 +526,19 @@ const appController = (() => {
         document.getElementById('cfgLangEnBtn')?.classList.toggle('active', i18n.getLang() === 'en');
       }
       if (cfg && cfg.theme) applyThemeLocal(cfg.theme);
-      if (cfg && cfg.scale) applyScale(cfg.scale);
+      if (cfg && cfg.scale) await applyScale(cfg.scale);
+      else await applyScale(currentScaleMode);
     } catch (e) {
       console.warn('[App] Settings init error:', e);
     }
 
     let ok = false;
     try {
+      pyApi.call('get_tierlists').then((tl) => {
+        if (Array.isArray(tl) && window.mediaController?.syncTierlists) {
+          window.mediaController.syncTierlists(tl);
+        }
+      }).catch(() => {});
       ok = await hubController.load(true);
     } catch (e) {
       console.warn('[App] Initial hub load error:', e);

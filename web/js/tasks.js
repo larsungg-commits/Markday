@@ -713,15 +713,21 @@ const tasksController = (() => {
     await load(true);
   }
 
-  function moveToMedia(id) {
+  async function moveToMedia(id) {
     const t = tasksById.get(id);
     if (!t) return;
     document.getElementById('moveMediaTaskId').value = id;
     document.getElementById('moveMediaTaskTitle').textContent = t.title || '';
     const noteEl = document.getElementById('moveMediaNote');
     if (noteEl) noteEl.value = '';
+    const rateEl = document.getElementById('moveMediaRating');
+    if (rateEl) rateEl.value = '';
+    const tl = await pyApi.call('get_tierlists');
+    if (Array.isArray(tl) && window.mediaController?.syncTierlists) {
+      window.mediaController.syncTierlists(tl);
+    }
     const grid = document.getElementById('moveMediaCatGrid');
-    const cats = window.MEDIA_CATEGORIES || [];
+    const cats = window.mediaController?.getCategories?.() || window.MEDIA_CATEGORIES || [];
     if (grid) {
       delegateActions(grid, {
         'confirm-move-media': (btn) => confirmMoveToMedia(btn.dataset.moveCat)
@@ -734,9 +740,26 @@ const tasksController = (() => {
   async function confirmMoveToMedia(catKey) {
     const id = document.getElementById('moveMediaTaskId')?.value;
     if (!id) return;
+    const rateEl = document.getElementById('moveMediaRating');
+    let ratingVal = null;
+    if (rateEl) {
+      if (rateEl.validity && rateEl.validity.badInput) {
+        showToast(i18n.t('media.toast.bad_rating'), 'error');
+        return;
+      }
+      const rawRate = (rateEl.value || '').trim();
+      if (rawRate) {
+        const parsed = Number(rawRate.replace(',', '.'));
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10) {
+          showToast(i18n.t('media.toast.bad_rating'), 'error');
+          return;
+        }
+        ratingVal = Math.round(parsed * 100) / 100;
+      }
+    }
     const note = (document.getElementById('moveMediaNote')?.value || '').trim();
     closeModal('moveToMediaModal');
-    const res = await pyApi.call('transfer_to_media', id, catKey || 'movies', note);
+    const res = await pyApi.call('transfer_to_media', id, catKey || 'movies', note, ratingVal);
     if (res && res.status === 'ok') {
       showToast(i18n.t('tasks.toast.moved_media', { cat: i18n.mediaCatLabel(catKey) }), 'success');
       await load(true);

@@ -382,30 +382,36 @@ def delete_task(task_id_or_title: str, raw_title: str = ""):
         return {"status": "error", "message": str(e)}
 
 
-def transfer_to_media(task_id_or_title: str, category: str = "movies", note: str = ""):
-    """Moves a task from tasks.md into Personal/Media/media.md and deletes it from tasks/Todoist."""
+def transfer_to_media(task_id_or_title: str, category: str = "movies", note: str = "", rating=None):
+    """Moves a task from tasks.md into the matching Tier List (.md) and removes it from tasks/Todoist."""
     try:
-        from core.media_store import add_media_item
+        from core.tierlist_store import add_item, resolve_tierlist_id
 
         tasks_json, matched_task, raw_line = _find_raw_and_json(task_id_or_title, "")
         clean_title = clean_task_display_text(raw_line)
         if not clean_title:
             return {"status": "error", "message": "Задача не найдена"}
 
-        res = add_media_item(
-            category,
-            {
-                "title": clean_title,
-                "status": "planned",
-                "note": note or "Перенесено из задач",
-                "added_date": datetime.now().strftime("%Y-%m-%d"),
-            },
-        )
+        target_id = resolve_tierlist_id(category, default="")
+        if not target_id or target_id == "all":
+            return {"status": "error", "message": f"Тир-лист «{category}» не найден"}
+
+        has_rating = rating is not None and str(rating).strip() != ""
+        payload = {
+            "title": clean_title,
+            "status": "completed" if has_rating else "planned",
+            "note": str(note or "").strip(),
+            "added_date": datetime.now().strftime("%Y-%m-%d"),
+        }
+        if has_rating:
+            payload["rating"] = rating
+
+        res = add_item(target_id, payload)
         if res.get("status") != "ok":
             return res
 
         delete_task(task_id_or_title, raw_line)
-        return {"status": "ok", "title": clean_title}
+        return {"status": "ok", "title": clean_title, "tierlist_id": target_id, "rated": has_rating}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 

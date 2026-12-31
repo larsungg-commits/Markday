@@ -66,7 +66,10 @@ class TestBridgesAndWebBuilder(unittest.TestCase):
         search = api.global_search("Начало")
         self.assertIn("total", search)
         self.assertIsInstance(search.get("results"), list)
-        if os.path.exists(os.path.join(BASE_DIR, "Personal", "Media", "media.md")):
+        if (
+            os.path.exists(os.path.join(BASE_DIR, "Personal", "TierLists", "movies.md"))
+            or os.path.exists(os.path.join(BASE_DIR, "Personal", "Media", "media.md"))
+        ):
             self.assertGreaterEqual(search["total"], 1)
         arch_hits = [r for r in search["results"] if r.get("category") == "archive"]
         if arch_hits:
@@ -160,6 +163,24 @@ class TestBridgesAndWebBuilder(unittest.TestCase):
         self.assertTrue(desktop_app._enable_webview_context_menu(fake_win))
         self.assertTrue(settings.AreDefaultContextMenusEnabled)
         self.assertFalse(settings.AreDevToolsEnabled)
+
+    def test_desktop_allows_webview_microphone_permission(self):
+        from types import SimpleNamespace
+        import desktop_app
+
+        class _State:
+            Default = "Default"
+            Allow = "Allow"
+
+        mic_args = SimpleNamespace(PermissionKind="Microphone", State=_State.Default, Handled=False)
+        self.assertTrue(desktop_app._allow_webview_microphone_permission(mic_args))
+        self.assertEqual(mic_args.State, _State.Allow)
+        self.assertTrue(mic_args.Handled)
+
+        other_args = SimpleNamespace(PermissionKind="Geolocation", State=_State.Default, Handled=False)
+        self.assertFalse(desktop_app._allow_webview_microphone_permission(other_args))
+        self.assertEqual(other_args.State, _State.Default)
+        self.assertFalse(other_args.Handled)
 
     def test_tray_status_and_15min_reminder_dedup(self):
         from datetime import datetime

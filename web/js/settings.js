@@ -39,7 +39,56 @@ const settingsController = (() => {
       badge.style.color = enabled ? 'var(--color-success)' : 'var(--text-muted)';
     }
 
+    const gemKeyEl = document.getElementById('cfgGeminiKey');
+    if (gemKeyEl) {
+      gemKeyEl.value = '';
+      gemKeyEl.placeholder = i18n.t(cfg.has_gemini_key ? 'settings.ai.key_ph_set' : 'settings.ai.key_ph_empty');
+    }
+    const clearGemBtn = document.getElementById('cfgClearGeminiBtn');
+    if (clearGemBtn) clearGemBtn.style.display = cfg.has_gemini_key ? 'inline-flex' : 'none';
+    const gemModelSel = document.getElementById('cfgGeminiModel');
+    if (gemModelSel) {
+      const mVal = String(cfg.gemini_model || 'gemini-3.5-flash-lite');
+      if (![...gemModelSel.options].some((o) => o.value === mVal)) {
+        const opt = document.createElement('option');
+        opt.value = mVal;
+        opt.textContent = mVal;
+        gemModelSel.appendChild(opt);
+      }
+      gemModelSel.value = mVal;
+    }
+    const aiBadge = document.getElementById('cfgAiConnBadge');
+    if (aiBadge) {
+      aiBadge.textContent = i18n.t(cfg.has_gemini_key ? 'settings.ai.badge_ready' : 'settings.ai.badge_empty');
+      aiBadge.style.color = cfg.has_gemini_key ? 'var(--color-success)' : 'var(--text-muted)';
+    }
+    const aiStatusEl = document.getElementById('cfgAiTestStatus');
+    if (aiStatusEl) aiStatusEl.textContent = '';
+    const aiVadEl = document.getElementById('cfgAiVadEnabled');
+    if (aiVadEl) aiVadEl.checked = cfg.ai_vad_enabled !== false;
+    await loadAiMicOptions(cfg.ai_mic_label || '');
+
     await renderPathsStatus(cfg.paths || {});
+    if (window.settingsTierlistController) {
+      await window.settingsTierlistController.load(force);
+    }
+  }
+
+  async function loadAiMicOptions(savedMicLabel = '') {
+    const sel = document.getElementById('cfgAiMicSelect');
+    if (!sel) return;
+    let fallback = [];
+    try {
+      const st = await pyApi.callFresh('get_ai_status');
+      if (Array.isArray(st?.input_devices)) fallback = st.input_devices;
+    } catch {}
+    const devs = window.aiAudio?.listInputDevices
+      ? await window.aiAudio.listInputDevices(fallback)
+      : fallback;
+    window.aiAudio?.populateMicSelect?.(sel, devs, savedMicLabel, {
+      autoLabel: i18n.t('modal.ai.mic_auto'),
+      virtualTag: i18n.t('modal.ai.mic_virtual')
+    });
   }
 
   function open() {
@@ -51,7 +100,7 @@ const settingsController = (() => {
     if (!el) return;
     const statusRes = await pyApi.call('check_paths_status', paths);
     const files = statusRes?.files || {};
-    const keys = ['tasks_md', 'archive_md', 'media_md', 'media_archive_md'];
+    const keys = ['tasks_md', 'archive_md', 'tierlists_dir'];
 
     delegateActions(el, {
       'reveal-path': (btn) => revealPath(btn.dataset.key)
@@ -86,13 +135,18 @@ const settingsController = (() => {
       autostart: document.getElementById('cfgAutostart').checked,
       todoist_sync_enabled: document.getElementById('cfgSyncEnabled').checked,
       todoist_sync_interval: Math.max(1, parseInt(document.getElementById('cfgSyncInterval').value || '5', 10)),
-      todoist_token: (document.getElementById('cfgTodoistToken').value || '').trim()
+      todoist_token: (document.getElementById('cfgTodoistToken').value || '').trim(),
+      gemini_api_key: (document.getElementById('cfgGeminiKey')?.value || '').trim(),
+      gemini_model: document.getElementById('cfgGeminiModel')?.value || 'gemini-3.5-flash-lite',
+      ai_mic_label: document.getElementById('cfgAiMicSelect')?.value || '',
+      ai_vad_enabled: document.getElementById('cfgAiVadEnabled')?.checked !== false
     };
 
     const res = await pyApi.call('save_settings', payload);
     if (res && res.status === 'ok') {
       appController.applyScale(scale);
       showToast(i18n.t('settings.toast.saved'), 'success');
+      window.aiController?.syncStatus?.();
       await load(true);
     } else {
       showToast(res?.message || i18n.t('settings.toast.save_err'), 'error');
@@ -129,18 +183,7 @@ const settingsController = (() => {
       return;
     }
     try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
+      await window.copyTextToClipboard(text);
       showToast(i18n.t('settings.mcp.toast_copied'), 'success');
     } catch (_) {
       showToast(i18n.t('settings.mcp.toast_err'), 'error');
@@ -206,12 +249,51 @@ const settingsController = (() => {
     }
   }
 
+  async function clearGeminiKey() {
+    const res = await pyApi.call('save_settings', { clear_gemini_api_key: true });
+    if (res && res.status === 'ok') {
+      showToast(i18n.t('settings.ai.toast_cleared'), 'info');
+      window.aiController?.syncStatus?.();
+      await load(true);
+    } else {
+      showToast(res?.message || i18n.t('settings.toast.token_err'), 'error');
+    }
+  }
+
+  async function testAiConnection() {
+    const statusEl = document.getElementById('cfgAiTestStatus');
+    const btn = document.getElementById('cfgTestAiBtn');
+    const typedKey = (document.getElementById('cfgGeminiKey')?.value || '').trim();
+    const model = document.getElementById('cfgGeminiModel')?.value || 'gemini-3.5-flash-lite';
+    if (statusEl) {
+      statusEl.textContent = i18n.t('settings.ai.testing');
+      statusEl.style.color = 'var(--text-muted)';
+    }
+    if (btn) btn.disabled = true;
+    const res = await pyApi.callFresh('test_ai_connection', typedKey, model);
+    if (btn) btn.disabled = false;
+    if (!statusEl) return;
+
+    if (res && res.status === 'ok') {
+      statusEl.textContent = i18n.t('settings.ai.test_ok', { model: res.model || model, count: res.available_count ?? 0 });
+      statusEl.style.color = 'var(--color-success)';
+    } else if (res && res.status === 'warning') {
+      statusEl.textContent = i18n.t('settings.ai.test_warn', { model: res.model || model });
+      statusEl.style.color = 'var(--color-warning)';
+    } else {
+      statusEl.textContent = res?.message || i18n.t('modal.ai.toast_err');
+      statusEl.style.color = 'var(--color-danger)';
+    }
+  }
+
   return {
     load,
     open,
     revealPath,
     save,
     clearToken,
+    clearGeminiKey,
+    testAiConnection,
     chooseDataFolder,
     resetDataDir,
     openDataFolder,

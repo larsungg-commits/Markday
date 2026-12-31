@@ -9,6 +9,7 @@ import os
 
 from core.atomic_io import atomic_read_file, atomic_write_file
 from core.tasks_modules.mutations import MONTHS_RU
+from core.tierlist_store import BUILTIN_TIERLISTS, render_tierlist_lines
 from services.settings_service import detect_system_language
 
 MONTHS_EN = [
@@ -171,128 +172,61 @@ def _format_archive_lines(samples: list[tuple], lang: str) -> str:
     return "\n".join(lines)
 
 
-def _build_media_md(today: date) -> str:
+def _build_tierlist_seed_files(today: date, lang: str) -> dict[str, str]:
     today_iso = today.isoformat()
-    return "\n".join([
-        "# 🎬 Активное медиа",
-        "",
-        "> Живой список того, что сейчас в процессе или в планах. Редактируется приложением и в Markdown.",
-        "",
-        "## 🔥 В процессе",
-        "| Название | Тип | Прогресс / Заметка | Добавлено |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| Атомные привычки | Книга | 28% (кликни, чтобы обновить) | {today_iso} |",
-        f"| Elden Ring | Игра | Пройдено 12 часов | {today_iso} |",
-        "",
-        "## 🕒 В планах",
-        "| Название | Тип | Заметка | Добавлено |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| Начало (Inception) | Фильм | Перетащи эту карточку в левый блок «Сейчас» | {today_iso} |",
-        f"| Аркейн (2 сезон) | Сериал | Попробуй нажать 🎲 Рулетку для случайного выбора | {today_iso} |",
-        f"| Стальной алхимик | Аниме | Пример в планах — можно начать или оценить | {today_iso} |",
-        "",
-    ])
-
-
-def _build_media_md_en(today: date) -> str:
-    today_iso = today.isoformat()
-    return "\n".join([
-        "# 🎬 Active Media",
-        "",
-        "> Live list of games, movies, series, anime, manga, and books in progress or planned.",
-        "",
-        "## 🔥 In Progress",
-        "| Title | Type | Progress / Note | Added |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| Atomic Habits | Book | 28% (click to update) | {today_iso} |",
-        f"| Elden Ring | Game | 12 hours played | {today_iso} |",
-        "",
-        "## 🕒 Planned",
-        "| Title | Type | Note | Added |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| Inception | Movie | Drag this card into the sidebar «Now» widget | {today_iso} |",
-        f"| Arcane (Season 2) | Series | Try clicking 🎲 Roulette for a random pick | {today_iso} |",
-        f"| Fullmetal Alchemist | Anime | Sample planned entry — start or rate anytime | {today_iso} |",
-        "",
-    ])
-
-
-def _build_media_archive_md(today: date) -> str:
     d1 = (today - timedelta(days=5)).isoformat()
     d2 = (today - timedelta(days=12)).isoformat()
     d3 = (today - timedelta(days=20)).isoformat()
-    return "\n".join([
-        "# 📦 Архив медиа",
-        "",
-        "> Завершённые и брошенные игры, фильмы, сериалы, аниме, манга и книги.",
-        "",
-        "## 🎮 Игры",
-        "| Название | Статус | Оценка | Дата | Заметка |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        f"| The Witcher 3: Wild Hunt | Пройдено | 9.5 | {d1} | Пример шедевра в Тир-листе |",
-        "",
-        "## 🎬 Фильмы",
-        "| Название | Статус | Оценка | Дата | Заметка |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        f"| Интерстеллар | Пройдено | 9.5 | {d2} | Лучшая научная фантастика |",
-        "",
-        "## 📺 Сериалы",
-        "| Название | Статус | Оценка | Дата | Заметка |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        "",
-        "## ⛩️ Аниме",
-        "| Название | Статус | Оценка | Дата | Заметка |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        "",
-        "## 📖 Манга",
-        "| Название | Статус | Оценка | Дата | Заметка |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        "",
-        "## 📚 Книги",
-        "| Название | Статус | Оценка | Дата | Заметка |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        f"| Дюна | Пройдено | 9 | {d3} | Пример оценённой книги |",
-        "",
-    ])
 
+    if lang == "en":
+        samples = {
+            "games": [
+                {"title": "Elden Ring", "status": "in_progress", "note": "12 hours played", "added_date": today_iso},
+                {"title": "The Witcher 3: Wild Hunt", "status": "completed", "rating": 9.5, "note": "Sample masterpiece in Tier List", "added_date": d1},
+            ],
+            "movies": [
+                {"title": "Inception", "status": "planned", "note": "Drag this card into the sidebar «Now» widget", "added_date": today_iso},
+                {"title": "Interstellar", "status": "completed", "rating": 9.5, "note": "Modern sci-fi classic", "added_date": d2},
+            ],
+            "tv_series": [
+                {"title": "Arcane (Season 2)", "status": "planned", "note": "Try clicking 🎲 Roulette for a random pick", "added_date": today_iso},
+            ],
+            "anime": [
+                {"title": "Fullmetal Alchemist", "status": "planned", "note": "Sample planned entry — start or rate anytime", "added_date": today_iso},
+            ],
+            "manga": [],
+            "books": [
+                {"title": "Atomic Habits", "status": "in_progress", "note": "28% (click to update)", "added_date": today_iso},
+                {"title": "Dune", "status": "completed", "rating": 9, "note": "Sample rated book", "added_date": d3},
+            ],
+        }
+    else:
+        samples = {
+            "games": [
+                {"title": "Elden Ring", "status": "in_progress", "note": "Пройдено 12 часов", "added_date": today_iso},
+                {"title": "The Witcher 3: Wild Hunt", "status": "completed", "rating": 9.5, "note": "Пример шедевра в Тир-листе", "added_date": d1},
+            ],
+            "movies": [
+                {"title": "Начало (Inception)", "status": "planned", "note": "Перетащи эту карточку в левый блок «Сейчас»", "added_date": today_iso},
+                {"title": "Интерстеллар", "status": "completed", "rating": 9.5, "note": "Лучшая научная фантастика", "added_date": d2},
+            ],
+            "tv_series": [
+                {"title": "Аркейн (2 сезон)", "status": "planned", "note": "Попробуй нажать 🎲 Рулетку для случайного выбора", "added_date": today_iso},
+            ],
+            "anime": [
+                {"title": "Стальной алхимик", "status": "planned", "note": "Пример в планах — можно начать или оценить", "added_date": today_iso},
+            ],
+            "manga": [],
+            "books": [
+                {"title": "Атомные привычки", "status": "in_progress", "note": "28% (кликни, чтобы обновить)", "added_date": today_iso},
+                {"title": "Дюна", "status": "completed", "rating": 9, "note": "Пример оценённой книги", "added_date": d3},
+            ],
+        }
 
-def _build_media_archive_md_en(today: date) -> str:
-    d1 = (today - timedelta(days=5)).isoformat()
-    d2 = (today - timedelta(days=12)).isoformat()
-    d3 = (today - timedelta(days=20)).isoformat()
-    return "\n".join([
-        "# 📦 Media Archive",
-        "",
-        "> Completed and dropped games, movies, TV series, anime, manga, and books.",
-        "",
-        "## 🎮 Games",
-        "| Title | Status | Rating | Date | Note |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        f"| The Witcher 3: Wild Hunt | Completed | 9.5 | {d1} | Sample masterpiece in Tier List |",
-        "",
-        "## 🎬 Movies",
-        "| Title | Status | Rating | Date | Note |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        f"| Interstellar | Completed | 9.5 | {d2} | Modern sci-fi classic |",
-        "",
-        "## 📺 Series",
-        "| Title | Status | Rating | Date | Note |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        "",
-        "## ⛩️ Anime",
-        "| Title | Status | Rating | Date | Note |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        "",
-        "## 📖 Manga",
-        "| Title | Status | Rating | Date | Note |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        "",
-        "## 📚 Books",
-        "| Title | Status | Rating | Date | Note |",
-        "| :--- | :--- | :---: | :--- | :--- |",
-        f"| Dune | Completed | 9 | {d3} | Sample rated book |",
-        "",
-    ])
+    return {
+        f"{meta['id']}.md": "".join(render_tierlist_lines(meta, samples.get(meta["id"], [])))
+        for meta in BUILTIN_TIERLISTS
+    }
 
 
 def _build_start_here_md() -> str:
@@ -303,8 +237,7 @@ def _build_start_here_md() -> str:
 
 - `Personal/Tasks/tasks.md` — активные и регулярные задачи
 - `Personal/Tasks/archive.md` — история выполненных задач и статистика темпа
-- `Personal/Media/media.md` — активные игры, фильмы, сериалы и книги
-- `Personal/Media/media_archive.md` — архив медиа с оценками (0–10) и Тир-листом
+- `Personal/TierLists/*.md` — тир-листы (игры, фильмы, сериалы, аниме, манга, книги и свои списки с оценками 0–10)
 
 ## 🚀 Что попробовать в первую очередь
 1. **Вкладка «Сегодня»:**
@@ -321,6 +254,7 @@ def _build_start_here_md() -> str:
    - Перетащите любой фильм/игру из списка прямо в левый блок **«Сейчас»**, крутите `🎲 Рулетку` для выбора на вечер и выставляйте оценки.
 5. **Вкладка «Настройки» и горячие клавиши:**
    - Откройте папку со своими `.md`-файлами кнопкой **«Папка»**, переключите язык (`Русский` / `English`) или подключите **Todoist API**.
+   - **Голосовой AI-помощник (`F9`)** работает по желанию: вставьте бесплатный Gemini API-ключ из Google AI Studio в **«Настройках»**, если хотите диктовать задачи голосом. Без ключа все остальные функции работают полностью автономно.
    - `Ctrl+K` — глобальный поиск; `Alt+1..5` — быстрое переключение вкладок; `Ctrl +` / `Ctrl -` / `Ctrl 0` — масштаб интерфейса.
 """
 
@@ -333,8 +267,7 @@ All your personal data lives in clean, human-readable Markdown files inside `Per
 
 - `Personal/Tasks/tasks.md` — active and recurring tasks
 - `Personal/Tasks/archive.md` — completed tasks history and tempo stats
-- `Personal/Media/media.md` — active and planned games, movies, series, anime, manga, and books
-- `Personal/Media/media_archive.md` — rated media archive (`0–10`) and Tier List
+- `Personal/TierLists/*.md` — per-category Tier Lists (games, movies, series, anime, manga, books, and custom lists with `0–10` ratings)
 
 ## 🚀 What to try first
 1. **Today Tab:**
@@ -351,6 +284,7 @@ All your personal data lives in clean, human-readable Markdown files inside `Per
    - Drag any title straight into the sidebar **«Now»** widget, spin the `🎲 Roulette` for an evening pick, and rate finished titles.
 5. **Settings & Shortcuts:**
    - Open your `.md` files via **«Folder»**, switch UI language (`Русский` / `English`), or connect **Todoist API**.
+   - **Voice AI Assistant (`F9`)** is completely optional: add a free Gemini API key from Google AI Studio in **Settings** to enable voice commands. Without a key, all core tabs stay 100% offline.
    - `Ctrl+K` — global search; `Alt+1..5` — switch tabs; `Ctrl +` / `Ctrl -` / `Ctrl 0` — adjust UI scale.
 """
 
@@ -374,6 +308,7 @@ def _build_default_config(lang: str = "ru") -> str:
             "tasks_md": os.path.join("Personal", "Tasks", "tasks.md"),
             "archive_md": os.path.join("Personal", "Tasks", "archive.md"),
             "recurring_tasks_md": os.path.join("Personal", "Regular", "recurring_tasks.md"),
+            "tierlists_dir": os.path.join("Personal", "TierLists"),
             "media_md": os.path.join("Personal", "Media", "media.md"),
             "media_archive_md": os.path.join("Personal", "Media", "media_archive.md"),
         },
@@ -420,12 +355,16 @@ def ensure_onboarding_seed(base_dir: str, today: date | None = None, lang: str |
     ref_day = today or date.today()
     effective_lang = _resolve_seed_language(base_dir, lang)
     personal_dir = _resolve_personal_dir(base_dir)
+    tierlist_files = _build_tierlist_seed_files(ref_day, effective_lang)
+    tierlist_targets = [
+        (os.path.join(personal_dir, "TierLists", fn), content)
+        for fn, content in tierlist_files.items()
+    ]
     if effective_lang == "en":
         targets = [
             (os.path.join(personal_dir, "Tasks", "tasks.md"), _build_tasks_md_en(ref_day)),
             (os.path.join(personal_dir, "Tasks", "archive.md"), _build_archive_md_en(ref_day)),
-            (os.path.join(personal_dir, "Media", "media.md"), _build_media_md_en(ref_day)),
-            (os.path.join(personal_dir, "Media", "media_archive.md"), _build_media_archive_md_en(ref_day)),
+            *tierlist_targets,
             (os.path.join(personal_dir, "START_HERE.md"), _build_start_here_md_en()),
             (os.path.join(base_dir, "data", "config.json"), _build_default_config("en")),
         ]
@@ -433,8 +372,7 @@ def ensure_onboarding_seed(base_dir: str, today: date | None = None, lang: str |
         targets = [
             (os.path.join(personal_dir, "Tasks", "tasks.md"), _build_tasks_md(ref_day)),
             (os.path.join(personal_dir, "Tasks", "archive.md"), _build_archive_md(ref_day)),
-            (os.path.join(personal_dir, "Media", "media.md"), _build_media_md(ref_day)),
-            (os.path.join(personal_dir, "Media", "media_archive.md"), _build_media_archive_md(ref_day)),
+            *tierlist_targets,
             (os.path.join(personal_dir, "START_HERE.md"), _build_start_here_md()),
             (os.path.join(base_dir, "data", "config.json"), _build_default_config("ru")),
         ]

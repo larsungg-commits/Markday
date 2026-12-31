@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from todoist_api_python.api import TodoistAPI
 
+from services import http_transport
 from services.secrets import get_todoist_token
 from services.storage import CONFIG_PATH, get_config
 from services.sync_modules.state import safe_print
@@ -18,55 +19,27 @@ from services.sync_modules.state import safe_print
 
 def _sanitize_proxy_env() -> None:
     """Strips unsupported socks* proxy env vars when socksio is absent so httpx uses HTTP(S)_PROXY."""
-    try:
-        import importlib.util
-        if importlib.util.find_spec("socksio") is not None:
-            return
-    except Exception:
-        return
-    for key in ("ALL_PROXY", "all_proxy", "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"):
-        if os.environ.get(key, "").strip().lower().startswith("socks"):
-            os.environ.pop(key, None)
+    http_transport.sanitize_proxy_env()
 
 
 def _has_socksio() -> bool:
-    try:
-        import importlib.util
-        return importlib.util.find_spec("socksio") is not None
-    except Exception:
-        return False
+    return http_transport.has_socksio()
 
 
 def _detect_system_http_proxy() -> str | None:
-    """Reads active HTTP(S) proxy from env or Windows Registry, ignoring unsupported socks proxies."""
-    _sanitize_proxy_env()
-    allow_socks = _has_socksio()
-
-    for key in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
-        val = os.environ.get(key, "").strip()
-        if val and (allow_socks or not val.lower().startswith("socks")):
-            return val
-
-    try:
-        reg_proxies = urllib.request.getproxies()
-        for scheme in ("https", "http", "all"):
-            val = (reg_proxies.get(scheme) or "").strip()
-            if val and (allow_socks or not val.lower().startswith("socks")):
-                return val
-    except Exception:
-        pass
-    return None
+    """Reads active HTTP(S) proxy from env or OS registry, ignoring unsupported socks proxies."""
+    return http_transport.detect_system_http_proxy() or None
 
 
 def _build_httpx_client(mode: str = "direct", explicit_proxy: str = "") -> httpx.Client:
     """Creates a fresh httpx.Client without inheriting stale proxy state from process startup."""
     if mode == "explicit" and explicit_proxy:
-        return httpx.Client(proxy=explicit_proxy, trust_env=False, timeout=15.0)
+        return httpx.Client(**http_transport.build_client_kwargs(explicit_proxy, timeout=15.0))
     if mode == "system":
         sys_proxy = _detect_system_http_proxy()
         if sys_proxy:
-            return httpx.Client(proxy=sys_proxy, trust_env=False, timeout=15.0)
-    return httpx.Client(trust_env=False, timeout=15.0)
+            return httpx.Client(**http_transport.build_client_kwargs(sys_proxy, timeout=15.0))
+    return httpx.Client(**http_transport.build_client_kwargs(None, timeout=15.0))
 
 
 _sanitize_proxy_env()

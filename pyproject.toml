@@ -1,7 +1,7 @@
 [project]
 name = "markday"
-version = "2.1.1"
-description = "Markday — local-first Markdown personal productivity hub (Today, Calendar, Tasks, Archive, Media)"
+version = "2.2.0"
+description = "Markday - local-first Markdown personal productivity hub (Today, Calendar, Tasks, Tier Lists, Voice AI)"
 license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [
@@ -9,6 +9,6 @@ dependencies = [
     "psutil>=7.2.2",
     "pystray>=0.19.5",
     "pillow>=10.0.0",
-    "pywin32>=312",
+    "pywin32>=312; sys_platform == 'win32'",
     "todoist-api-python",
 ]

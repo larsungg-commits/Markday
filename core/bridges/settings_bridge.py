@@ -4,10 +4,10 @@ Handles app preferences, theme, autostart, file paths inspection, and Todoist sy
 """
 from datetime import date
 import os
-import subprocess
 
 from core.bridges.base import BaseBridge
 from services import settings_service as ss
+from services.platform import apply_webview_zoom, open_folder, reveal_in_file_manager
 from services.sync_runner import get_sync_status
 
 
@@ -37,6 +37,12 @@ class SettingsBridge(BaseBridge):
         tasks_md = paths.get("tasks_md", "")
         if tasks_md:
             candidates.append(os.path.join(os.path.dirname(tasks_md), "tasks.json"))
+        tl_dir = paths.get("tierlists_dir", "")
+        if tl_dir and os.path.isdir(tl_dir):
+            for root_tl, _, files_tl in os.walk(tl_dir):
+                for fn in sorted(files_tl):
+                    if fn.lower().endswith(".md"):
+                        candidates.append(os.path.join(root_tl, fn))
         mtimes = []
         for p in candidates:
             try:
@@ -58,15 +64,7 @@ class SettingsBridge(BaseBridge):
                 return {"status": "error", "message": "Путь не указан"}
 
             norm = os.path.normpath(path)
-            if os.path.isfile(norm):
-                subprocess.Popen(["explorer", f"/select,{norm}"])
-                return {"status": "ok"}
-            if os.path.isdir(norm):
-                subprocess.Popen(["explorer", norm])
-                return {"status": "ok"}
-            parent = os.path.dirname(norm)
-            if os.path.isdir(parent):
-                subprocess.Popen(["explorer", parent])
+            if reveal_in_file_manager(norm):
                 return {"status": "ok"}
             return {"status": "error", "message": "Файл или папка не найдены"}
         except Exception as e:
@@ -98,11 +96,19 @@ class SettingsBridge(BaseBridge):
                     result[key] = {"exists": False, "size_str": "Не указан", "path": ""}
                     continue
                 norm = os.path.normpath(p)
-                exists = os.path.isfile(norm)
+                is_dir = os.path.isdir(norm)
+                exists = os.path.isfile(norm) or is_dir
                 size_str = "Не найден"
                 size_bytes = -1
                 if exists:
-                    sz = os.path.getsize(norm)
+                    if is_dir:
+                        sz = 0
+                        for root_d, _, files_d in os.walk(norm):
+                            for fn_d in files_d:
+                                if fn_d.lower().endswith(".md"):
+                                    sz += os.path.getsize(os.path.join(root_d, fn_d))
+                    else:
+                        sz = os.path.getsize(norm)
                     size_bytes = sz
                     if sz < 1024:
                         size_str = f"{sz} Б"
@@ -149,7 +155,7 @@ class SettingsBridge(BaseBridge):
             if not data_dir:
                 return {"status": "error", "message": "Data folder not configured"}
             os.makedirs(data_dir, exist_ok=True)
-            subprocess.Popen(["explorer", os.path.normpath(data_dir)])
+            open_folder(data_dir)
             return {"status": "ok"}
         except Exception as e:
             return {"status": "error", "message": str(e)}
@@ -181,3 +187,14 @@ class SettingsBridge(BaseBridge):
 
     def get_mcp_config(self):
         return ss.get_mcp_config()
+
+    def set_ui_zoom(self, scale_mode: str = "auto"):
+        try:
+            import webview
+
+            wins = getattr(webview, "windows", None) or []
+            if not wins:
+                return {"applied": False, "scale": 1.0}
+            return apply_webview_zoom(wins[0], scale_mode)
+        except Exception:
+            return {"applied": False, "scale": 1.0}

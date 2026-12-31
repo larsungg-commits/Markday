@@ -10,6 +10,7 @@ from services.storage import BASE_DIR
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from core.bridges.ai_bridge import AIBridge
 from core.bridges.hub_bridge import HubBridge
 from core.bridges.media_bridge import MediaBridge
 from core.bridges.search_bridge import SearchBridge
@@ -23,6 +24,7 @@ class AppBridge(
     MediaBridge,
     SearchBridge,
     SettingsBridge,
+    AIBridge,
 ):
     """Unified IPC Bridge exposed to PyWebView JS via window.pywebview.api."""
 

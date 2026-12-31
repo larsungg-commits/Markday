@@ -4,7 +4,7 @@ Searches across Active Tasks, Archive, and Media (active + archive).
 """
 from core.bridges.base import BaseBridge
 from core.bridges.tasks import archive as tasks_archive
-from core.media_store import KEY_TO_LABEL, load_all_media
+from core import tierlist_store as ts
 from core.tasks_parser import (
     classify_task_to_pillar,
     clean_task_display_text,
@@ -98,30 +98,33 @@ class SearchBridge(BaseBridge):
             except Exception as e:
                 print(f"[SearchBridge] Archive search error: {e}")
 
-            # 3. Media (Active & Archive)
+            # 3. Tier Lists / Media (Personal Active & Archive)
             try:
                 status_ru = {
                     "in_progress": "В процессе",
                     "planned": "В планах",
-                    "completed": "Пройдено",
+                    "completed": "Оценено",
                     "dropped": "Дропнуто",
                 }
-                for m in load_all_media():
-                    cat_en = _MEDIA_CAT_EN.get(m["category"], m["category"])
-                    hay = f"{m['title']} {m.get('note', '')} {KEY_TO_LABEL.get(m['category'], '')} {cat_en}".lower()
+                meta_by_id = {t["id"]: t for t in ts.list_tierlists(include_counts=False)}
+                for m in ts.load_all_items():
+                    t_meta = meta_by_id.get(m["category"], {})
+                    lbl_ru = t_meta.get("name_ru") or m["category"]
+                    lbl_en = t_meta.get("name_en") or _MEDIA_CAT_EN.get(m["category"], m["category"])
+                    hay = f"{m['title']} {m.get('note', '')} {lbl_ru} {lbl_en}".lower()
                     if q in hay:
                         rating_part = f" • ★ {m['rating']}" if m.get("rating") is not None else ""
                         results.append({
                             "category": "media",
-                            "category_label": "Медиа",
+                            "category_label": lbl_ru,
                             "title": m["title"],
-                            "subtitle": f"{KEY_TO_LABEL.get(m['category'], m['category'])} • {status_ru.get(m['status'], m['status'])}{rating_part}",
+                            "subtitle": f"{lbl_ru} • {status_ru.get(m['status'], m['status'])}{rating_part}",
                             "rating": m.get("rating"),
                             "target_page": "media",
                             "media_category": m["category"],
                             "media_status": m["status"],
                         })
             except Exception as e:
-                print(f"[SearchBridge] Media search error: {e}")
+                print(f"[SearchBridge] TierLists search error: {e}")
 
         return {"results": results[:60], "total": len(results)}

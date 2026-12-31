@@ -26,6 +26,7 @@ extra_imports = [
     "pystray._win32",
     "PIL",
     "PIL.Image",
+    "PIL.ImageGrab",
     "PIL.WebPImagePlugin",
     "win32gui",
     "win32process",

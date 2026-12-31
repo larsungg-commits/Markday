@@ -55,24 +55,40 @@ const i18n = (() => {
   };
 
   const MEDIA_STATUS = {
-    ru: { planned: 'В планах', in_progress: 'В процессе', completed: 'Пройдено', dropped: 'Дропнуто' },
-    en: { planned: 'Planned', in_progress: 'In Progress', completed: 'Completed', dropped: 'Dropped' }
+    ru: { planned: 'В планах', in_progress: 'В процессе', completed: 'Оценено', dropped: 'Не зашло' },
+    en: { planned: 'Planned', in_progress: 'In Progress', completed: 'Rated', dropped: 'Dropped' }
   };
 
   const MEDIA_TIERS = {
     ru: {
-      masterpiece: 'Шедевры & Высший балл (9.0–10.0)',
-      great: 'Отличные & Рекомендую (7.5–8.9)',
-      good: 'Хорошие & Крепкие (6.0–7.4)',
-      mediocre: 'Средние & На любителя (0.1–5.9)',
-      unrated: 'Без оценки / В планах'
+      s: 'S · Шедевры (9-10)',
+      a: 'A · Отличные (7-8.9)',
+      b: 'B · Средние (5-6.9)',
+      c: 'C · Слабые (3-4.9)',
+      d: 'D · Низкие (0-2.9)',
+      dropped: 'Дроп · Не зашло',
+      s_plus: 'S · Шедевры (9-10)',
+      f: 'D · Низкие (0-2.9)',
+      masterpiece: 'S · Шедевры (9-10)',
+      great: 'A · Отличные (7-8.9)',
+      good: 'B · Средние (5-6.9)',
+      mediocre: 'C · Слабые (3-4.9)',
+      unrated: 'Без оценки'
     },
     en: {
-      masterpiece: 'Masterpieces & Top Rated (9.0–10.0)',
-      great: 'Great & Recommended (7.5–8.9)',
-      good: 'Good & Solid (6.0–7.4)',
-      mediocre: 'Mixed & Niche (0.1–5.9)',
-      unrated: 'Unrated / Backlog'
+      s: 'S · Masterpieces (9-10)',
+      a: 'A · Great (7-8.9)',
+      b: 'B · Solid / Mid (5-6.9)',
+      c: 'C · Weak (3-4.9)',
+      d: 'D · Low (0-2.9)',
+      dropped: 'Dropped',
+      s_plus: 'S · Masterpieces (9-10)',
+      f: 'D · Low (0-2.9)',
+      masterpiece: 'S · Masterpieces (9-10)',
+      great: 'A · Great (7-8.9)',
+      good: 'B · Solid / Mid (5-6.9)',
+      mediocre: 'C · Weak (3-4.9)',
+      unrated: 'Unrated'
     }
   };
 
@@ -123,16 +139,38 @@ const i18n = (() => {
     return (DIR_LABELS[currentLang] || DIR_LABELS.ru)[dirId] || dirId;
   }
 
+  let customTierMeta = {};
+
+  function registerTierlists(lists) {
+    const next = {};
+    (Array.isArray(lists) ? lists : []).forEach((tl) => {
+      if (!tl || !tl.id) return;
+      next[tl.id] = {
+        ru: {
+          label: tl.name_ru || tl.name_en || tl.id,
+          single: tl.single_ru || tl.name_ru || tl.id,
+          verb: tl.verb_ru || 'В процессе'
+        },
+        en: {
+          label: tl.name_en || tl.name_ru || tl.id,
+          single: tl.single_en || tl.name_en || tl.id,
+          verb: tl.verb_en || 'In Progress'
+        }
+      };
+    });
+    customTierMeta = next;
+  }
+
   function mediaCatLabel(key) {
-    return MEDIA_CAT[currentLang]?.[key]?.label || MEDIA_CAT.ru[key]?.label || key;
+    return customTierMeta[key]?.[currentLang]?.label || MEDIA_CAT[currentLang]?.[key]?.label || customTierMeta[key]?.ru?.label || MEDIA_CAT.ru[key]?.label || key;
   }
 
   function mediaCatSingle(key) {
-    return MEDIA_CAT[currentLang]?.[key]?.single || MEDIA_CAT.ru[key]?.single || key;
+    return customTierMeta[key]?.[currentLang]?.single || MEDIA_CAT[currentLang]?.[key]?.single || customTierMeta[key]?.ru?.single || MEDIA_CAT.ru[key]?.single || key;
   }
 
   function mediaCatVerb(key) {
-    return MEDIA_CAT[currentLang]?.[key]?.verb || MEDIA_CAT.ru[key]?.verb || t('tasks.row.in_progress');
+    return customTierMeta[key]?.[currentLang]?.verb || MEDIA_CAT[currentLang]?.[key]?.verb || customTierMeta[key]?.ru?.verb || MEDIA_CAT.ru[key]?.verb || t('tasks.row.in_progress');
   }
 
   function mediaStatusLabel(statusKey) {
@@ -208,6 +246,7 @@ const i18n = (() => {
     t,
     locale,
     dirLabel,
+    registerTierlists,
     mediaCatLabel,
     mediaCatSingle,
     mediaCatVerb,
