@@ -55,8 +55,38 @@ class _WAVEHDR(ctypes.Structure):
     ]
 
 
+def _get_darwin_avfoundation():
+    if sys.platform != "darwin":
+        return None, None
+    try:
+        import AVFoundation  # type: ignore
+        import Foundation  # type: ignore
+
+        return AVFoundation, Foundation
+    except Exception:
+        return None, None
+
+
 def list_input_devices() -> list[dict]:
-    """Enumerates Windows waveIn audio capture devices and flags known virtual webcams."""
+    """Enumerates OS audio capture devices (Windows waveIn / macOS AVFoundation) and flags virtual mics."""
+    if sys.platform == "darwin":
+        avf, _ = _get_darwin_avfoundation()
+        if avf is None:
+            return []
+        devices: list[dict] = []
+        try:
+            media_type = getattr(avf, "AVMediaTypeAudio", "soun")
+            devs = avf.AVCaptureDevice.devicesWithMediaType_(media_type) or []
+            for idx, dev in enumerate(devs):
+                name = str(dev.localizedName() or "").strip()
+                if name:
+                    low = name.lower()
+                    is_virt = any(tok in low for tok in _VIRTUAL_MIC_TOKENS + ("blackhole", "soundflower", "loopback"))
+                    devices.append({"index": idx, "name": name, "is_virtual": is_virt})
+        except Exception:
+            pass
+        return devices
+
     winmm = _get_winmm()
     if winmm is None or not hasattr(winmm, "waveInGetNumDevs") or not hasattr(winmm, "waveInGetDevCapsW"):
         return []
@@ -168,12 +198,15 @@ class VoiceRecorder:
 
     def start(self, max_duration_sec: float | None = None, preferred_device: str = "") -> None:
         """Starts recording from the preferred or best non-virtual microphone."""
+        limit = max(1.0, float(max_duration_sec or self.default_max_duration_sec))
+        if sys.platform == "darwin":
+            self._start_darwin(limit)
+            return
         if _get_winmm() is None:
             raise VoiceRecorderError(
                 "Voice recording via winmm is supported only on Windows",
                 code="unsupported_platform",
             )
-        limit = max(1.0, float(max_duration_sec or self.default_max_duration_sec))
         with self._state_lock:
             if self._recording:
                 raise VoiceRecorderError("Recording is already active", code="already_recording")
@@ -186,8 +219,70 @@ class VoiceRecorder:
         if not ok:
             raise payload
 
+    def _start_darwin(self, limit: float) -> None:
+        avf, foundation = _get_darwin_avfoundation()
+        if avf is None or foundation is None:
+            raise VoiceRecorderError(
+                "Microphone capture on macOS requires AVFoundation permission",
+                code="unsupported_platform",
+            )
+        with self._state_lock:
+            if self._recording:
+                raise VoiceRecorderError("Recording is already active", code="already_recording")
+            self._buffered_wav = None
+            media_type = getattr(avf, "AVMediaTypeAudio", "soun")
+            try:
+                auth_fn = getattr(avf.AVCaptureDevice, "authorizationStatusForMediaType_", None)
+                if auth_fn and int(auth_fn(media_type)) in (1, 2):
+                    raise VoiceRecorderError("Microphone access denied in macOS System Settings", code="mic_denied")
+            except VoiceRecorderError:
+                raise
+            except Exception:
+                pass
+            fd, tmp_wav = tempfile.mkstemp(prefix="markday_mac_voice_", suffix=".wav")
+            os.close(fd)
+            url = foundation.NSURL.fileURLWithPath_(tmp_wav)
+            settings = {
+                getattr(avf, "AVFormatIDKey", "AVFormatIDKey"): 1819304813,
+                getattr(avf, "AVSampleRateKey", "AVSampleRateKey"): 16000.0,
+                getattr(avf, "AVNumberOfChannelsKey", "AVNumberOfChannelsKey"): 1,
+                getattr(avf, "AVLinearPCMBitDepthKey", "AVLinearPCMBitDepthKey"): 16,
+                getattr(avf, "AVLinearPCMIsFloatKey", "AVLinearPCMIsFloatKey"): False,
+                getattr(avf, "AVLinearPCMIsBigEndianKey", "AVLinearPCMIsBigEndianKey"): False,
+            }
+            rec, err = avf.AVAudioRecorder.alloc().initWithURL_settings_error_(url, settings, None)
+            if rec is None or not rec.prepareToRecord() or not rec.recordForDuration_(float(limit)):
+                _cleanup_path(tmp_wav)
+                raise VoiceRecorderError(f"Could not start macOS microphone: {err or 'denied'}", code="mci_error")
+            self._darwin_rec = rec
+            self._darwin_path = tmp_wav
+            self._recording = True
+            self._started_at = time.monotonic()
+
     def stop(self) -> bytes:
         """Stops recording (or returns capped buffer) and returns WAV bytes."""
+        if sys.platform == "darwin":
+            with self._state_lock:
+                was_recording = bool(self._recording)
+                rec = getattr(self, "_darwin_rec", None)
+                path = getattr(self, "_darwin_path", None)
+                self._darwin_rec = None
+                self._darwin_path = None
+                self._recording = False
+                self._started_at = 0.0
+            if not was_recording and rec is None and not path:
+                raise VoiceRecorderError("No active recording to stop", code="not_recording")
+            try:
+                if rec is not None and rec.isRecording():
+                    rec.stop()
+                if path and os.path.isfile(path):
+                    with open(path, "rb") as fh:
+                        data = fh.read()
+                    if len(data) >= MIN_AUDIO_BYTES:
+                        return data
+                raise VoiceRecorderError("Captured audio is empty", code="empty_audio")
+            finally:
+                _cleanup_path(path)
         with self._state_lock:
             buffered = self._buffered_wav
             if buffered is not None and not self._recording:
@@ -205,6 +300,20 @@ class VoiceRecorder:
 
     def cancel(self) -> None:
         """Aborts recording if active and deletes any temporary audio file."""
+        if sys.platform == "darwin":
+            with self._state_lock:
+                rec = getattr(self, "_darwin_rec", None)
+                path = getattr(self, "_darwin_path", None)
+                self._darwin_rec = None
+                self._darwin_path = None
+                self._recording = False
+                self._started_at = 0.0
+            try:
+                if rec is not None and rec.isRecording():
+                    rec.stop()
+            finally:
+                _cleanup_path(path)
+            return
         with self._state_lock:
             self._buffered_wav = None
             if not self._recording or self._worker is None:

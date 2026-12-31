@@ -9630,7 +9630,7 @@ const aiController = (() => {
     if (!inp) return;
     controlsBound = true;
     inp.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' && ev.ctrlKey && currentPlan?.mode === 'confirm' && selectedActionIds.size > 0) {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && currentPlan?.mode === 'confirm' && selectedActionIds.size > 0) {
         ev.preventDefault();
         confirm();
         return;
@@ -10457,7 +10457,7 @@ const appController = (() => {
           return;
         }
       }
-      if (ev.key === 'F9') {
+      if (ev.key === 'F9' || ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.code === 'KeyM')) {
         ev.preventDefault();
         window.aiController?.handleHotkey();
         return;

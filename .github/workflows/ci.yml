@@ -2,13 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/macos-support]
   pull_request:
     branches: [main]
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,16 +27,14 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      - name: Verify uv lockfile
+        run: uv lock --check
+
       - name: Build web bundle
         run: uv run python core/web_builder.py
 
       - name: Check JS syntax
-        shell: pwsh
-        run: |
-          Get-ChildItem "web/js/*.js" | ForEach-Object {
-            node --check $_.FullName
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+        run: uv run python -c "import glob, subprocess, sys; [sys.exit(r.returncode) for f in sorted(glob.glob('web/js/*.js')) if (r := subprocess.run(['node', '--check', f])).returncode != 0]"
 
       - name: Run unit tests
         run: uv run python -m unittest discover -s tests -v

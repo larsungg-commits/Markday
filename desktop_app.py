@@ -94,11 +94,15 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 _single_instance_mutex = None
+_posix_instance_lock_fh = None
 _global_tray_icon = None
 _ctx_hooked_webviews = set()
 _tray_stop_event = threading.Event()
 _notified_reminders = set()
+_darwin_terminating = False
+_darwin_dock_hook_ok = False
 PID_FILE = os.path.join(BASE_DIR, "data", "app_instance.pid")
+POSIX_LOCK_FILE = os.path.join(BASE_DIR, "data", "app_instance.lock")
 APP_USER_MODEL_ID = "Markday.Desktop"
 APP_ICON_ICO = os.path.join(RESOURCE_DIR, "assets", "app_icon.ico")
 APP_ICON_PNG = os.path.join(RESOURCE_DIR, "assets", "app_icon.png")
@@ -137,6 +141,13 @@ def _find_life_os_window(target_pid=None):
 
 
 def cleanup_instance():
+    global _posix_instance_lock_fh
+    if _posix_instance_lock_fh is not None:
+        try:
+            _posix_instance_lock_fh.close()
+        except Exception:
+            pass
+        _posix_instance_lock_fh = None
     try:
         if os.path.exists(PID_FILE):
             with open(PID_FILE, "r", encoding="utf-8") as f:
@@ -147,7 +158,7 @@ def cleanup_instance():
 
 
 def ensure_single_instance():
-    global _single_instance_mutex
+    global _single_instance_mutex, _posix_instance_lock_fh
     if sys.platform == "win32":
         try:
             import psutil
@@ -176,6 +187,25 @@ def ensure_single_instance():
                 _single_instance_mutex = win32event.CreateMutex(None, False, mutex_name)
         except Exception as e:
             print(f"[DesktopApp] Single-instance note: {e}", flush=True)
+    else:
+        try:
+            import fcntl
+
+            os.makedirs(os.path.dirname(POSIX_LOCK_FILE), exist_ok=True)
+            fh = open(POSIX_LOCK_FILE, "a+", encoding="utf-8")
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                fh.close()
+                if sys.platform == "darwin":
+                    from services.platform._posix import activate_existing_darwin_instance
+                    activate_existing_darwin_instance()
+                sys.exit(0)
+            _posix_instance_lock_fh = fh
+        except SystemExit:
+            raise
+        except Exception as e:
+            print(f"[DesktopApp] POSIX single-instance note: {e}", flush=True)
 
     try:
         os.makedirs(os.path.dirname(PID_FILE), exist_ok=True)
@@ -264,6 +294,9 @@ def _tray_monitor_loop(api):
 
 def create_system_tray(window, api=None):
     global _global_tray_icon
+    # AppKit/Cocoa forbids launching pystray on a background thread on macOS; Dock handles reopen natively
+    if sys.platform == "darwin":
+        return
     try:
         import pystray
         from PIL import Image, ImageDraw
@@ -471,9 +504,20 @@ def _enable_webview_context_menu(window) -> bool:
         return False
 
 
+def _mark_darwin_terminating() -> None:
+    global _darwin_terminating
+    _darwin_terminating = True
+
+
 def _on_desktop_ready(window) -> None:
+    global _darwin_dock_hook_ok
     if sys.platform == "win32":
         _ensure_utf8_stdio()
+    elif sys.platform == "darwin":
+        from services.platform._posix import install_darwin_app_hooks
+
+        if install_darwin_app_hooks(window, on_terminate=_mark_darwin_terminating):
+            _darwin_dock_hook_ok = True
     _apply_window_taskbar_identity(window)
     _enable_webview_context_menu(window)
     apply_webview_zoom(window, get_settings().get("scale", "auto"))
@@ -527,11 +571,16 @@ def main():
         js_api=api,
     )
 
-    threading.Thread(target=create_system_tray, args=(window, api), daemon=True).start()
+    if sys.platform != "darwin":
+        threading.Thread(target=create_system_tray, args=(window, api), daemon=True).start()
     start_sync_daemon()
 
     def on_closing():
-        if get_settings().get("close_to_tray", True):
+        if sys.platform == "darwin":
+            if not _darwin_terminating and _darwin_dock_hook_ok and get_settings().get("close_to_tray", True):
+                window.hide()
+                return False
+        elif get_settings().get("close_to_tray", True):
             window.hide()
             return False
         stop_sync_daemon()

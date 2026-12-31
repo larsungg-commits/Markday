@@ -46,6 +46,11 @@ def get_resource_dir() -> str:
 def get_user_base_dir() -> str:
     if not getattr(sys, "frozen", False):
         return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if sys.platform == "darwin":
+        from services.platform import get_app_support_dir
+        mac_dir = get_app_support_dir("Markday")
+        os.makedirs(mac_dir, exist_ok=True)
+        return mac_dir
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     if _is_dir_writable(exe_dir):
         return exe_dir

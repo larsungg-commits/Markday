@@ -218,8 +218,45 @@ def save_tierlist_asset(
     return {"status": "ok", "image": rel_ref, "image_src": pathlib.Path(target).as_uri()}
 
 
+def _grab_darwin_clipboard(tierlists_dir: str, category: str, title: str) -> dict[str, Any] | None:
+    """Reads PNG/TIFF image bytes or Finder-copied image files from macOS NSPasteboard."""
+    import sys
+
+    if sys.platform != "darwin":
+        return None
+    try:
+        from AppKit import NSPasteboard  # type: ignore
+        from PIL import Image
+
+        pb = NSPasteboard.generalPasteboard()
+        for ptype in ("public.png", "NSPasteboardTypePNG", "public.tiff", "NSPasteboardTypeTIFF"):
+            raw_data = pb.dataForType_(ptype)
+            if raw_data is not None and len(raw_data) > 0:
+                raw_bytes = bytes(raw_data)
+                if "png" in ptype.lower():
+                    durl = f"data:image/png;base64,{base64.b64encode(raw_bytes).decode('ascii')}"
+                    return save_tierlist_asset(tierlists_dir, category, title, data_url=durl)
+                with Image.open(io.BytesIO(raw_bytes)) as im:
+                    buf = io.BytesIO()
+                    im.save(buf, format="PNG")
+                    durl = f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}"
+                    return save_tierlist_asset(tierlists_dir, category, title, data_url=durl)
+        files = pb.propertyListForType_("NSFilenamesPboardType")
+        if files:
+            for p in files:
+                spath = str(p or "").strip()
+                if spath and os.path.isfile(spath) and os.path.splitext(spath)[1].lower() in _ALLOWED_EXTS:
+                    return save_tierlist_asset(tierlists_dir, category, title, source_path=spath)
+    except Exception:
+        return None
+    return None
+
+
 def grab_clipboard_image(tierlists_dir: str, category: str, title: str) -> dict[str, Any]:
     """Reads an image bitmap or copied image file path from the OS clipboard and saves it locally."""
+    mac_res = _grab_darwin_clipboard(tierlists_dir, category, title)
+    if mac_res is not None:
+        return mac_res
     try:
         from PIL import Image, ImageGrab
     except Exception:

@@ -1,9 +1,11 @@
-"""Stage C unit tests for cross-platform OS isolation (Windows + macOS/darwin readiness)."""
+"""Stage C & D unit tests for cross-platform OS isolation (Windows + macOS/darwin readiness)."""
+import io
 import json
 import os
 import plistlib
 import sys
 import tempfile
+import types
 import unittest
 from unittest.mock import patch
 
@@ -175,6 +177,224 @@ class TestPlatformStageC(unittest.TestCase):
         with patch("core.bridges.ai_bridge.list_input_devices", return_value=[]):
             st = AppBridge().get_ai_status()
             self.assertTrue(st["mic_supported"])
+
+    def test_atomic_io_frozen_darwin_uses_app_support_dir(self):
+        from core import atomic_io
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            expected_dir = os.path.join(tmpdir, "Library", "Application Support", "Markday")
+            with patch.object(atomic_io.sys, "frozen", True, create=True), \
+                 patch.object(atomic_io.sys, "platform", "darwin"), \
+                 patch.object(atomic_io.sys, "executable", "/Applications/Markday.app/Contents/MacOS/Markday"), \
+                 patch.object(platform_svc, "get_app_support_dir", return_value=expected_dir):
+                resolved = atomic_io.get_user_base_dir()
+                self.assertEqual(resolved, expected_dir)
+                self.assertTrue(os.path.isdir(expected_dir))
+
+    def test_posix_apply_webview_zoom_sets_wkwebview_page_zoom(self):
+        calls = []
+
+        class FakeWebView:
+            def setPageZoom_(self, value):
+                calls.append(float(value))
+
+        class FakeNative:
+            webview = FakeWebView()
+
+        class FakeWindow:
+            native = FakeNative()
+            width = 1650
+            height = 900
+
+        fake_app_helper = types.SimpleNamespace(callAfter=lambda fn, arg: fn(arg))
+        fake_pyobjc_tools = types.SimpleNamespace(AppHelper=fake_app_helper)
+
+        with patch.object(_posix.sys, "platform", "darwin"), \
+             patch.dict(sys.modules, {"PyObjCTools": fake_pyobjc_tools, "PyObjCTools.AppHelper": fake_app_helper}):
+            res_auto = _posix.apply_webview_zoom(FakeWindow(), "auto")
+            self.assertTrue(res_auto["applied"])
+            self.assertAlmostEqual(res_auto["scale"], 1.12, places=2)
+
+            res_clamped = _posix.apply_webview_zoom(FakeWindow(), "9.9")
+            self.assertTrue(res_clamped["applied"])
+            self.assertAlmostEqual(res_clamped["scale"], 1.35, places=2)
+
+        self.assertEqual([round(x, 2) for x in calls], [1.12, 1.35])
+
+    def test_desktop_app_darwin_tray_noop_and_closing_hooks(self):
+        import desktop_app
+
+        with patch.object(desktop_app.sys, "platform", "darwin"):
+            # Must return immediately without trying to create AppKit pystray thread
+            desktop_app.create_system_tray(object(), object())
+            self.assertIsNone(desktop_app._global_tray_icon)
+
+        prev_term = desktop_app._darwin_terminating
+        try:
+            desktop_app._darwin_terminating = False
+            desktop_app._mark_darwin_terminating()
+            self.assertTrue(desktop_app._darwin_terminating)
+        finally:
+            desktop_app._darwin_terminating = prev_term
+
+        with patch.object(_posix.sys, "platform", "win32"):
+            self.assertFalse(_posix.install_darwin_app_hooks(object()))
+
+    def test_voice_recorder_darwin_avfoundation_and_mic_denied(self):
+        from core.bridges.ai_bridge import _localize_recorder_error
+        from services import voice_recorder
+
+        class FakeDev:
+            def __init__(self, name):
+                self._name = name
+
+            def localizedName(self):
+                return self._name
+
+        class FakeRecorder:
+            def __init__(self, url_str):
+                self._url = url_str
+                self._active = False
+
+            def prepareToRecord(self):
+                return True
+
+            def recordForDuration_(self, _sec):
+                self._active = True
+                with open(self._url, "wb") as fh:
+                    fh.write(b"RIFF" + (b"\x01" * 200))
+                return True
+
+            def isRecording(self):
+                return self._active
+
+            def stop(self):
+                self._active = False
+
+        class FakeAVRecorderAlloc:
+            @staticmethod
+            def alloc():
+                class InitProxy:
+                    @staticmethod
+                    def initWithURL_settings_error_(url, _settings, _err):
+                        return FakeRecorder(url), None
+                return InitProxy()
+
+        auth_state = {"status": 3}
+
+        class FakeAVCaptureDevice:
+            @staticmethod
+            def devicesWithMediaType_(_mt):
+                return [FakeDev("MacBook Pro Microphone"), FakeDev("BlackHole 2ch")]
+
+            @staticmethod
+            def authorizationStatusForMediaType_(_mt):
+                return auth_state["status"]
+
+        fake_avf = types.SimpleNamespace(
+            AVMediaTypeAudio="soun",
+            AVCaptureDevice=FakeAVCaptureDevice,
+            AVAudioRecorder=FakeAVRecorderAlloc,
+            AVFormatIDKey="AVFormatIDKey",
+            AVSampleRateKey="AVSampleRateKey",
+            AVNumberOfChannelsKey="AVNumberOfChannelsKey",
+            AVLinearPCMBitDepthKey="AVLinearPCMBitDepthKey",
+            AVLinearPCMIsFloatKey="AVLinearPCMIsFloatKey",
+            AVLinearPCMIsBigEndianKey="AVLinearPCMIsBigEndianKey",
+        )
+        fake_foundation = types.SimpleNamespace(
+            NSURL=types.SimpleNamespace(fileURLWithPath_=lambda p: p)
+        )
+
+        with patch.object(voice_recorder.sys, "platform", "darwin"), \
+             patch.object(voice_recorder, "_get_darwin_avfoundation", return_value=(fake_avf, fake_foundation)):
+            devs = voice_recorder.list_input_devices()
+            self.assertEqual(len(devs), 2)
+            self.assertFalse(devs[0]["is_virtual"])
+            self.assertTrue(devs[1]["is_virtual"])
+
+            rec = voice_recorder.VoiceRecorder(max_duration_sec=15.0)
+            auth_state["status"] = 2
+            with self.assertRaises(voice_recorder.VoiceRecorderError) as denied_ctx:
+                rec.start()
+            self.assertEqual(denied_ctx.exception.code, "mic_denied")
+            self.assertIn("Privacy & Security", _localize_recorder_error(denied_ctx.exception, "en"))
+            self.assertIn("Системных настройках", _localize_recorder_error(denied_ctx.exception, "ru"))
+
+            auth_state["status"] = 3
+            rec.start(max_duration_sec=10.0)
+            self.assertTrue(rec.is_recording())
+            tmp_path = rec._darwin_path
+            wav = rec.stop()
+            self.assertGreaterEqual(len(wav), voice_recorder.MIN_AUDIO_BYTES)
+            self.assertFalse(rec.is_recording())
+            self.assertFalse(os.path.exists(tmp_path))
+
+            with self.assertRaises(voice_recorder.VoiceRecorderError) as idle_ctx:
+                rec.stop()
+            self.assertEqual(idle_ctx.exception.code, "not_recording")
+
+    def test_darwin_clipboard_paste_reads_nspasteboard_png(self):
+        from PIL import Image
+        from core import tierlist_assets
+
+        img_buf = io.BytesIO()
+        Image.new("RGB", (32, 32), color=(120, 45, 210)).save(img_buf, format="PNG")
+        png_bytes = img_buf.getvalue()
+
+        class FakePasteboard:
+            @staticmethod
+            def generalPasteboard():
+                class PB:
+                    @staticmethod
+                    def dataForType_(ptype):
+                        return png_bytes if ptype == "public.png" else None
+
+                    @staticmethod
+                    def propertyListForType_(_ptype):
+                        return None
+                return PB()
+
+        fake_appkit = types.SimpleNamespace(NSPasteboard=FakePasteboard)
+        with tempfile.TemporaryDirectory() as tmpdir, \
+             patch.object(sys, "platform", "darwin"), \
+             patch.dict(sys.modules, {"AppKit": fake_appkit}):
+            res = tierlist_assets.grab_clipboard_image(tmpdir, "movies", "Test Mac Poster")
+            self.assertEqual(res.get("status"), "ok")
+            self.assertTrue(res.get("image", "").startswith(".assets/"))
+            rel = res["image"].replace("/", os.sep)
+            self.assertTrue(os.path.isfile(os.path.join(tmpdir, rel)))
+
+    def test_macos_release_packaging_files_and_workflows_exist(self):
+        spec_path = os.path.join(BASE_DIR, "release", "scripts", "markday_macos.spec")
+        sh_path = os.path.join(BASE_DIR, "release", "scripts", "build_macos.sh")
+        ci_path = os.path.join(BASE_DIR, ".github", "workflows", "ci.yml")
+        rel_path = os.path.join(BASE_DIR, ".github", "workflows", "release.yml")
+
+        for p in (spec_path, sh_path, ci_path, rel_path):
+            self.assertTrue(os.path.isfile(p), f"Missing macOS release file: {p}")
+
+        with open(spec_path, "r", encoding="utf-8") as fh:
+            spec_txt = fh.read()
+        for token in ("BUNDLE(", "Markday.app", "MarkdayMCP", "com.markday.desktop", "NSMicrophoneUsageDescription"):
+            self.assertIn(token, spec_txt)
+
+        with open(sh_path, "rb") as fh:
+            sh_raw = fh.read()
+        self.assertNotIn(b"\r\n", sh_raw, "build_macos.sh must use LF line endings")
+        sh_txt = sh_raw.decode("utf-8")
+        for token in ("iconutil -c icns", "codesign --force --deep --sign -", "hdiutil create", "Markday_macOS_"):
+            self.assertIn(token, sh_txt)
+
+        with open(ci_path, "r", encoding="utf-8") as fh:
+            ci_txt = fh.read()
+        self.assertIn("macos-latest", ci_txt)
+
+        with open(rel_path, "r", encoding="utf-8") as fh:
+            rel_txt = fh.read()
+        self.assertIn("macos-latest", rel_txt)
+        self.assertIn("macos-15-intel", rel_txt)
+        self.assertIn("Markday_macOS_${{ matrix.arch }}.dmg", rel_txt)
 
 
 if __name__ == "__main__":
